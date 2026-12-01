@@ -3,6 +3,7 @@ package com.tonbiattack.fastestpictureviewer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tonbiattack.fastestpictureviewer.core.permission.MediaAccessLevel
+import com.tonbiattack.fastestpictureviewer.perf.PerfFlags
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.SyncMode
 import kotlinx.coroutines.Job
@@ -79,6 +80,8 @@ class AppViewModel(private val repository: GalleryRepository) : ViewModel() {
      */
     fun onAppForeground(level: MediaAccessLevel) {
         if (level == MediaAccessLevel.Denied) return
+        // 性能切り分け用: 復帰時の自動同期を止めて比較する (Issue #112)
+        if (PerfFlags.isDisabled(PerfFlags.FOREGROUND_SYNC)) return
         val now = System.currentTimeMillis()
         if (now - lastAutoSyncParts < FOREGROUND_THROTTLE_MS) return
         lastAutoSyncParts = now
@@ -91,6 +94,8 @@ class AppViewModel(private val repository: GalleryRepository) : ViewModel() {
      */
     fun onMediaStoreChanged(level: MediaAccessLevel) {
         if (level == MediaAccessLevel.Denied) return
+        // 性能切り分け用: 変更監視による同期を止めて比較する (Issue #112)
+        if (PerfFlags.isDisabled(PerfFlags.MEDIA_OBSERVER)) return
         mediaChangeJob?.cancel()
         mediaChangeJob = viewModelScope.launch {
             delay(MEDIA_CHANGE_DEBOUNCE_MS)
@@ -117,6 +122,8 @@ class AppViewModel(private val repository: GalleryRepository) : ViewModel() {
     /** 起動時の実体検証。1 プロセスにつき 1 回だけ実行する (Issue #77) */
     private fun validateFoldersOnce() {
         if (validationStarted) return
+        // 性能切り分け用: 実体検証を止めて比較する (Issue #112)
+        if (PerfFlags.isDisabled(PerfFlags.VALIDATION)) return
         validationStarted = true
         viewModelScope.launch {
             try {

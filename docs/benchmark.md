@@ -9,7 +9,9 @@
 | --- | --- | --- |
 | `cold` | プロセス停止 → 起動 → フォルダ一覧が描画されるまで | 初回フレームまでの時間 |
 | `warm` | ホームへ戻る → 復帰 → 一覧が再描画されるまで | 復帰からの時間 |
-| `navigation` | フォルダ一覧 → グリッド、グリッド → 一覧（戻る） | ホスト側の待機込み実測 |
+| `navigation` | フォルダ一覧 → グリッド（先頭フレームまで） | アプリ側の区間ログ |
+| `scroll` | 一覧・グリッドを 8 回スワイプしたときのフレーム時間 | `dumpsys gfxinfo` の P50/P90/P95、Janky% |
+| `search` | 検索文字を 1 文字入れて結果が絞られるまで | アプリ側の区間ログ |
 
 **「一覧が操作可能になった時点」を初回フレームの描画と定義する。**
 サムネイルが全部読み終わる時刻とは別物なので、混同しない。
@@ -17,11 +19,20 @@
 ## 2. 使い方
 
 ```powershell
-# 3シナリオを 10 回ずつ
-powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1
+# 5シナリオを 10 回ずつ
+powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Scenario all
 
 # コールド起動だけ 20 回
 powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Scenario cold -Runs 20
+
+# スクロールだけ、スワイプ 12 回ぶん
+powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Scenario scroll -ScrollSwipes 12
+
+# 機能を止めた比較用ビルド（Issue #112 の切り分け）
+powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 `
+  -Package com.tonbiattack.fastestpictureviewer.bench `
+  -Activity com.tonbiattack.fastestpictureviewer.MainActivity `
+  -DisabledFeatures validation,mediaObserver
 
 # 前回結果と比較（5% 以上の悪化を「回帰」として表示）
 powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Baseline captures\perf\20261115-174416.json
@@ -34,11 +45,14 @@ powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Serial <serial>
 
 | 引数 | 既定 | 意味 |
 | --- | --- | --- |
-| `-Scenario` | `all` | `cold` / `warm` / `navigation` / `all` |
+| `-Scenario` | `all` | `cold` / `warm` / `navigation` / `scroll` / `search` / `all` |
 | `-Runs` | `10` | 試行回数 |
 | `-TargetMs` | `1000` | コールド起動の目標（P50 で判定） |
 | `-Baseline` | なし | 比較する前回の JSON |
 | `-OutputDir` | `captures\perf` | 出力先 |
+| `-ScrollSwipes` | `8` | `scroll` で 1 回あたりに流すスワイプ数 |
+| `-Package` / `-Activity` | 本番の applicationId / `.MainActivity` | 計測対象。別 applicationId のビルドを測るときは `-Activity` に**完全修飾名**を渡す（省略形 `/.MainActivity` は別パッケージでは解決できない） |
+| `-DisabledFeatures` | なし | 省略時はアプリのログ（`perf_disabled=`）から自動判定する |
 
 出力は `captures\perf\<timestamp>.json`（集計）と `.csv`（1 行 1 試行）。
 `captures/` は `.gitignore` 済みで、リポジトリには入らない。
@@ -51,6 +65,8 @@ powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1 -Serial <serial>
   - **debug は既定で計測ログ有効**
   - release で測る場合は `-Pfpv.perfTrace=true` を付けてビルドする
   - 通常配布の release は無効（オーバーヘッドをゼロにするため）
+  - **性能を比べるときは debug を使わない**（R8 が効かない）。`scripts\build-bench-apk.ps1` で
+    「R8 有効・計測ログ有効・別パッケージ・debug 鍵」のビルドを作る（後述の #112 節）
 
 ## 4. 計測の仕組み
 
@@ -70,6 +86,18 @@ span=app_oncreate_start>folder_list_drawn ms=941
 
 - `mark=... at=N` … プロセス内の基準時刻からの経過
 - `span=A>B ms=N` … 区間の所要時間
+
+シナリオごとに使う区間:
+
+| シナリオ | 区間 | 意味 |
+| --- | --- | --- |
+| cold | `app_oncreate_start` → `folder_list_drawn` | 起動〜一覧の初回フレーム |
+| warm | `resume_start` → `folder_list_resumed` | 復帰〜一覧の再描画 |
+| navigation | `grid_open` → `grid_first_frame` | フォルダをタップしてからグリッドの初回フレーム |
+| search | `search_input` → `search_ready` | 検索文字の入力から結果の絞り込みまで |
+
+起動時には `perf_disabled=` も 1 行出す（`BuildConfig.DISABLED_FEATURES` の内容）。
+どの機能を止めたビルドかを取り違えないための目印で、通常ビルドでは空になる。
 
 `Process.getStartElapsedRealtime` は端末によって 0 を返すため使わない（エミュレータで確認）。
 代わりに `SystemClock.elapsedRealtime` を使い、最初の計測点を基準にしている。
@@ -124,7 +152,9 @@ CI では `BenchmarkStatsTest` が検証する。
 | --- | --- |
 | cold | 区間ログから初回フレームを取得、P50/P95 を算出 |
 | warm | 復帰の区間を取得 |
-| navigation | タップと戻るの実測を取得 |
+| navigation | タップからグリッドの初回フレームまでをアプリ側の区間ログで取得 |
+| scroll | `dumpsys gfxinfo` から P50/P90/P95 と Janky% を取得（一覧・グリッド） |
+| search | 検索入力から結果反映までを区間ログで取得 |
 | ベースライン比較 | 改善/回帰の判定を出力 |
 
 **OPPO Reno13 A（35万枚）でのベースラインは、当初は未取得だった。** 実機テストを行わない方針だったため。
@@ -297,6 +327,71 @@ Compose の初期化（約 440ms）と、5 つの Flow を合成する区間（�
 - 5 つの Flow を合成する区間（約 450ms）を削るには、フォルダ一覧に不要な
   クエリ（タグ・最近閲覧・お気に入り）を遅延させる必要がある
 - Compose の初期化（約 440ms）は、画面構成を変えない限り削れない
+
+### #112: 体感が重い原因の切り分け（A/B 計測）
+
+Issue #112 では「起動直後・スクロールが重い」原因の候補として 4 つの機能を挙げていた。
+推測で外さないために、**その機能だけを止めた 2 本のビルド**を用意し、同じ端末・同じデータで比べた。
+
+| 候補 | 機能 | 止め方 |
+| --- | --- | --- |
+| A1 | 実体検証（フォルダごとに代表 1 件を開けるか確かめる） | `-Pfpv.disable=validation` |
+| A3 | MediaStore の変更監視による自動同期 | `-Pfpv.disable=mediaObserver` |
+| A4 | 復帰時の自動差分同期（5 分スロットル） | `-Pfpv.disable=foregroundSync` |
+| B2 | タグの購読（一覧のタグ表示） | `-Pfpv.disable=tags` |
+
+`staleCount`（起動時の読み取り不可件数の集計）も同じ仕組みで止められる。
+
+**計測方法。** debug ビルドは `minifyEnabled` が効かない（Gradle が
+「All code optimizations and obfuscation are disabled for debuggable builds」と警告し、
+実際に APK サイズが変わらない）ため、性能計測には使えない。代わりに
+
+```powershell
+# R8 有効の release 相当ビルドを、計測ログ有効・別パッケージ・debug 鍵で作る
+powershell -ExecutionPolicy Bypass -File scripts\build-bench-apk.ps1 `
+  -Suffix .bench -DisabledFeatures 'validation,mediaObserver,foregroundSync,tags,staleCount'
+
+adb install -r captures\perf\bench-bench.apk
+```
+
+- 本番アプリ（`com.tonbiattack.fastestpictureviewer`）とは別パッケージなので、利用者のデータに触らない
+- 同じ `.bench` に上書きインストールすれば DB とキャッシュを引き継げる（再スキャンの 2.5 分を待たずに済む）
+- 署名は Android の debug 鍵。**リリース鍵のバックアップは CI 側にしか無い**ため、
+  ローカルでリリース鍵署名の APK は作れない（`docs/signing-policy.md` 参照）
+
+**計測条件:** OPPO Reno13 A / MediaStore 361,850 枚 / 2,778 フォルダ / 2026-12-01 /
+アニメーションスケール 0 / 各 6 回 / P50。
+
+| 指標 | A: 全機能有効 | B: 上記 5 機能を停止 | 差 |
+| --- | --- | --- | --- |
+| コールド起動（P50） | 387ms | 425ms | +38ms（B が遅い＝ノイズ） |
+| 復帰（P50） | 35ms | 37ms | +2ms |
+| フォルダ → グリッド先頭フレーム（P50） | 36ms | 30ms | -6ms |
+| 一覧スクロール P95 | 18ms | 15ms | -3ms |
+| グリッドスクロール P95 | 23ms | 17ms | -6ms |
+| 検索の反映（P50） | 8ms | 9ms | +1ms |
+| 一覧スクロール中の PSS | 204〜242MB | 139〜171MB | 幅が重なる |
+
+**結論: 4 つの候補はいずれも体感差の原因ではなかった。** 差はすべて計測のばらつき
+（同じビルドでも PSS は 204MB → 156MB と振れる）に収まっており、
+「この機能を止めれば速くなる」という証拠は得られなかった。**機能は削っていない。**
+
+残る数字の見方:
+
+- コールド起動 387ms / 復帰 35ms / 遷移 36ms は目標（1,000ms）に対して十分速い。
+  以前 2,277ms だった起動は #114・#130 以降の変更で短縮しており、この値が現在値
+- **実体検証（A1）だけは今回の計測で走っていない。** 24 時間に 1 回しか動かない仕様のため、
+  `lastValidationSec` が新しかった。走ったときのコストは「フォルダごとに代表 1 件を
+  probe（実機 17ms/件、2,778 フォルダで 40〜50 秒）」と見積もっているが、
+  **UI をどれだけ妨げるかは未計測**。重いと感じたら `adb logcat -s FPV-Perf` で
+  `readability validation:` の有無を確認し、走っている時間帯を特定する
+- グリッドから一覧へ**戻る**時間は UI ダンプのポーリングで測っており、ダンプ取得の待ちを
+  含むため 2.6 秒前後と出る。**実時間ではないので引用しない。** アプリ側に区間ログを
+  足すのが次の改善点
+
+`-Pfpv.disable` は切り分け専用の仕組みで、既定では何も止めない（`PerfFlags` が
+`BuildConfig.DISABLED_FEATURES` を読むだけで、通常ビルドでは空文字）。
+本番の挙動を変えずに A/B を取れる状態を残しておく。
 
 ## 8. ビューアのスワイプ応答（Issue #101）
 

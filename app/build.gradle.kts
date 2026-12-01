@@ -78,12 +78,17 @@ android {
         // versionCode は major*10000 + minor*100 + patch で単調増加させる
         // （.github/workflows/release.yml と同じ計算式）。
         // リリース時は -Pfpv.versionCode=201 -Pfpv.versionName=0.2.1 のように上書きできる。
-        val defaultVersionName = "0.6.1"
+        val defaultVersionName = "0.6.2"
         versionName = (findProperty("fpv.versionName") as String?) ?: defaultVersionName
         versionCode = (findProperty("fpv.versionCode") as String?)?.toIntOrNull()
             ?: versionCodeOf(defaultVersionName)
         // 実機での Compose UI テスト (ピンチ操作など端末入力が必要な検証) 用
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // 性能切り分け用の機能フラグ (Issue #112)。
+        // -Pfpv.disable=validation,mediaObserver のように指定した機能だけを無効化する。
+        // 既定は空（すべて有効）。切り分けが済んだらこの仕組みごと削除する。
+        val disabledFeatures = (findProperty("fpv.disable") as String?) ?: ""
+        buildConfigField("String", "DISABLED_FEATURES", "\"$disabledFeatures\"")
     }
 
     signingConfigs {

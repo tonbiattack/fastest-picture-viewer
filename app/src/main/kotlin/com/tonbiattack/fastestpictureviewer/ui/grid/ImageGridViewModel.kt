@@ -7,6 +7,7 @@ import com.tonbiattack.fastestpictureviewer.core.util.FolderNames
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
 import com.tonbiattack.fastestpictureviewer.data.FavoriteImageEntity
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
+import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -197,7 +199,12 @@ class ImageGridViewModel(
     /** 読み込み失敗から実体を確認済みの画像 (Issue #77)。同じ画像で繰り返さない */
     private val loadErrorCheckedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** 計測: 最初の画像一覧が届いたか (Issue #112)。2 回目以降は記録しない */
+    private var gridImagesTraced = false
+
     init {
+        // 計測: フォルダを開いてから最初の画像一覧が届くまで (Issue #112)
+        StartupTrace.mark("grid_open")
         val key = folderKey
         if (key.isNullOrEmpty()) {
             scrollRestore.value = ScrollRestore(true, null, 0, 0)
@@ -259,6 +266,15 @@ class ImageGridViewModel(
         // flatMapLatest で古い購読を打ち切り、切り替え時に二重に流さない
         effectiveSortMode.flatMapLatest { mode ->
             repository.observeImages(folderKey.orEmpty(), mode)
+                .onEach { images ->
+                    // 計測: 最初の一覧が届いた時点を記録する (Issue #112)。
+                    // 空フォルダは 1 回目の空リストで確定とする
+                    if (!gridImagesTraced) {
+                        gridImagesTraced = true
+                        StartupTrace.mark("grid_images_ready")
+                        StartupTrace.span("grid_open", "grid_images_ready")
+                    }
+                }
         },
         repository.syncStatus,
         repository.observeFavorites(),

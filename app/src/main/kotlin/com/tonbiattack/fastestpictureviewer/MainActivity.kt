@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tonbiattack.fastestpictureviewer.core.permission.MediaAccessLevel
 import com.tonbiattack.fastestpictureviewer.core.permission.MediaPermissions
 import com.tonbiattack.fastestpictureviewer.data.DatabaseError
+import com.tonbiattack.fastestpictureviewer.perf.PerfFlags
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.ui.AppNavHost
 import com.tonbiattack.fastestpictureviewer.ui.theme.FastestPictureViewerTheme
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
                     var mediaObserver: ContentObserver? = null
 
                     fun registerMediaObserver() {
+                        // 性能切り分け用: 変更監視の登録自体を止めて比較する (Issue #112)
+                        if (PerfFlags.isDisabled(PerfFlags.MEDIA_OBSERVER)) return
                         mediaObserver?.let { contentResolver.unregisterContentObserver(it) }
                         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
                             override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
