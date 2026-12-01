@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Switch
@@ -73,6 +74,7 @@ import coil.compose.AsyncImage
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.image.toImageRequest
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
+import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.ui.components.ActiveFavoritesFilterBar
 import com.tonbiattack.fastestpictureviewer.ui.components.CompactSearchBar
 import com.tonbiattack.fastestpictureviewer.ui.components.FastScroller
@@ -113,6 +115,14 @@ fun ImageGridScreen(
     // 画面の向きに応じて、その向きで保存した列数を適用する (Issue #44)
     LaunchedEffect(isLandscape) {
         viewModel.onOrientationChanged(isLandscape)
+    }
+
+    // グリッドが最初に描画された時点を記録する (Issue #112)。
+    // フォルダを開いてから画像が並ぶまでの体感時間を測るために使う
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        StartupTrace.mark("grid_first_frame")
+        StartupTrace.span("grid_open", "grid_first_frame")
     }
 
     if (showFullFolderName) {

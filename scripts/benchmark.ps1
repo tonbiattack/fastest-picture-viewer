@@ -20,10 +20,13 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('cold', 'warm', 'navigation', 'all')]
+    [ValidateSet('cold', 'warm', 'navigation', 'scroll', 'search', 'all')]
     [string]$Scenario = 'all',
 
     [int]$Runs = 10,
+
+    # スクロール計測で 1 試行あたりに流すスワイプ回数 (Issue #112)
+    [int]$ScrollSwipes = 8,
 
     [string]$Serial,
 
@@ -32,6 +35,9 @@ param(
 
     # 比較対象の前回結果（JSON）。指定すると回帰の有無を表示する
     [string]$Baseline,
+
+    # 計測した APK で無効化した機能名（記録用）。-Pfpv.disable と同じ文字列を渡す
+    [string]$DisabledFeatures,
 
     # 起動時間の目標（ミリ秒）。P50 がこれを下回れば達成
     [long]$TargetMs = 1000,
@@ -149,6 +155,27 @@ function Stop-App {
     Invoke-AdbText @('-s', $Target, 'shell', 'am', 'force-stop', $Package) | Out-Null
 }
 
+# ビルド時に無効化した機能名をアプリの起動ログから読む (Issue #112)。
+# apk の BuildConfig は端末側から読めないため、起動時に 1 行だけ出している
+function Get-ReportedDisabledFeatures {
+    param([string]$Target)
+    Stop-App -Target $Target
+    Start-Sleep -Milliseconds 300
+    Clear-Logcat -Target $Target
+    Invoke-AdbText @('-s', $Target, 'shell', 'am', 'start', '-n', "$Package/$Activity") | Out-Null
+    $value = $null
+    $deadline = (Get-Date).AddMilliseconds(6000)
+    while ((Get-Date) -lt $deadline) {
+        $log = Get-StartupLog -Target $Target
+        $m = [regex]::Match($log, 'perf_disabled=(\S*)')
+        if ($m.Success) { $value = $m.Groups[1].Value; break }
+        Start-Sleep -Milliseconds 100
+    }
+    Stop-App -Target $Target
+    Start-Sleep -Milliseconds 300
+    return $value
+}
+
 # アニメーションを止めて揺らぎを減らす。計測後に元へ戻す
 function Disable-Animations {
     param([string]$Target)
@@ -257,10 +284,158 @@ function Measure-WarmResume {
     return $values
 }
 
-# フォルダを開いてグリッドが出るまで、戻って一覧が出るまで
+# フォルダを開いてグリッドが描画されるまで、戻って一覧が出るまで。
+# 開く側はアプリ内の計測（Issue #112 で追加した grid_open → grid_first_frame）を使う。
+# アプリ側のトレースが無い場合は絶対時間ではなく「測れなかった」として扱う
 function Measure-Navigation {
     param([string]$Target)
+
     $values = @()
+    Stop-App -Target $Target
+    Start-Sleep -Milliseconds 500
+    Invoke-AdbText @('-s', $Target, 'shell', 'am', 'start', '-n', "$Package/$Activity") | Out-Null
+    Start-Sleep -Seconds 3
+
+    $dim = Get-ScreenSize -Target $Target
+    $tapX = [int]($dim.Width / 4)
+    $tapY = [int]($dim.Height / 3)
+
+    for ($i = 1; $i -le $Runs; $i++) {
+        # グリッドに居るままなら一覧へ戻す
+        $doc = Get-UiXml -Target $Target
+        if (-not (Find-UiCenter -Document $doc -Pattern 'フォルダを検索')) {
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'keyevent', 'KEYCODE_BACK') | Out-Null
+            Start-Sleep -Milliseconds 900
+        }
+
+        Clear-Logcat -Target $Target
+        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'tap', "$tapX", "$tapY") | Out-Null
+
+        $openMs = $null
+        $imagesMs = $null
+        $deadline = (Get-Date).AddMilliseconds(6000)
+        while ((Get-Date) -lt $deadline) {
+            $log = Get-StartupLog -Target $Target
+            if (-not $openMs) {
+                $openMs = Get-SpanValue -LogText $log -SpanName 'grid_open>grid_first_frame'
+            }
+            if (-not $imagesMs) {
+                $imagesMs = Get-SpanValue -LogText $log -SpanName 'grid_open>grid_images_ready'
+            }
+            if (($null -ne $openMs) -and ($null -ne $imagesMs)) { break }
+            Start-Sleep -Milliseconds 50
+        }
+
+        # 戻る（グリッド→一覧）。UI ダンプで一覧の検索ボタンが出るまでを測る
+        $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
+        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'keyevent', 'KEYCODE_BACK') | Out-Null
+        $backMs = $null
+        $backDeadline = (Get-Date).AddMilliseconds(5000)
+        while ((Get-Date) -lt $backDeadline) {
+            $doc2 = Get-UiXml -Target $Target
+            if (Find-UiCenter -Document $doc2 -Pattern 'フォルダを検索') { break }
+            Start-Sleep -Milliseconds 80
+        }
+        $sw2.Stop()
+        if ($null -eq $openMs) { $backMs = $null } else { $backMs = $sw2.ElapsedMilliseconds }
+
+        $values += [pscustomobject]@{
+            run       = $i
+            firstFrameMs = $openMs
+            imagesMs  = $imagesMs
+            backMs    = $backMs
+            backSource = 'ui_dump_poll'
+            valueMs   = $openMs
+            source    = 'app_trace_grid_open'
+        }
+        Write-Host ("  nav run {0}: firstFrame={1}ms images={2}ms back={3}ms" -f $i, $openMs, $imagesMs, $backMs)
+        Start-Sleep -Milliseconds 300
+    }
+    return $values
+}
+
+# --- Issue #112: スクロール・検索・メモリの計測 ---
+
+# 画面サイズ (px)
+function Get-ScreenSize {
+    param([string]$Target)
+    $size = (Invoke-AdbText @('-s', $Target, 'shell', 'wm', 'size')) -join ' '
+    $m = [regex]::Match($size, '(\d+)x(\d+)')
+    if (-not $m.Success) { throw '画面サイズを取得できませんでした' }
+    return [pscustomobject]@{ Width = [int]$m.Groups[1].Value; Height = [int]$m.Groups[2].Value }
+}
+
+# UI ツリーを取得する（要素の座標を画面サイズから推測しないため）
+function Get-UiXml {
+    param([string]$Target)
+    $remote = '/sdcard/fpv-bench-ui.xml'
+    $local = Join-Path $env:TEMP 'fpv-bench-ui.xml'
+    Invoke-AdbText @('-s', $Target, 'shell', 'uiautomator', 'dump', $remote) | Out-Null
+    Invoke-AdbText @('-s', $Target, 'pull', $remote, $local) | Out-Null
+    Invoke-AdbText @('-s', $Target, 'shell', 'rm', '-f', $remote) | Out-Null
+    return [xml](Get-Content -Path $local -Encoding UTF8 -Raw)
+}
+
+# text / content-desc が [Pattern] に一致する最初の要素の中心座標を返す
+function Find-UiCenter {
+    param($Document, [string]$Pattern)
+    foreach ($node in $Document.SelectNodes('//node')) {
+        $label = "{0} {1}" -f $node.text, $node.'content-desc'
+        if ($label -notmatch $Pattern) { continue }
+        $m = [regex]::Match([string]$node.bounds, '\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
+        if (-not $m.Success) { continue }
+        $x1 = [int]$m.Groups[1].Value; $y1 = [int]$m.Groups[2].Value
+        $x2 = [int]$m.Groups[3].Value; $y2 = [int]$m.Groups[4].Value
+        if ($x2 -le $x1 -or $y2 -le $y1) { continue }
+        return [pscustomobject]@{ X = [int](($x1 + $x2) / 2); Y = [int](($y1 + $y2) / 2) }
+    }
+    return $null
+}
+
+# 描画統計をリセットする（gfxinfo は直近の描画だけを見るため）
+function Reset-FrameStats {
+    param([string]$Target)
+    Invoke-AdbText @('-s', $Target, 'shell', 'dumpsys', 'gfxinfo', $Package, 'reset') | Out-Null
+}
+
+# 描画統計からフレーム時間のパーセンタイルとジャンク率を取る
+function Get-FrameStats {
+    param([string]$Target)
+    $text = Invoke-AdbText @('-s', $Target, 'shell', 'dumpsys', 'gfxinfo', $Package)
+    $p50 = $null; $p90 = $null; $p95 = $null; $janky = $null
+    foreach ($percentile in @(50, 90, 95)) {
+        $pattern = ('(?:{0}th percentile|P{0}):\s*(\d+)ms' -f $percentile)
+        $m = [regex]::Match($text, $pattern)
+        $value = if ($m.Success) { [long]$m.Groups[1].Value } else { $null }
+        if ($percentile -eq 50) { $p50 = $value }
+        if ($percentile -eq 90) { $p90 = $value }
+        if ($percentile -eq 95) { $p95 = $value }
+    }
+    $j = [regex]::Match($text, 'Janky frames:\s*\d+\s*\(([\d.]+)%\)')
+    if ($j.Success) { $janky = [double]$j.Groups[1].Value }
+    return [pscustomobject]@{ p50 = $p50; p90 = $p90; p95 = $p95; jankyPct = $janky }
+}
+
+# アプリのメモリ使用量 (TOTAL PSS, KB)。GC や再構築の影響を疑うときの材料 (Issue #112)
+function Get-TotalPssKb {
+    param([string]$Target)
+    $text = Invoke-AdbText @('-s', $Target, 'shell', 'dumpsys', 'meminfo', $Package)
+    $m = [regex]::Match($text, 'TOTAL PSS:\s*(\d+)')
+    if (-not $m.Success) { $m = [regex]::Match($text, 'TOTAL\s+(\d+)') }
+    if ($m.Success) { return [long]$m.Groups[1].Value }
+    return $null
+}
+
+# 一覧またはグリッドを一定量スクロールし、フレーム時間を測る
+function Measure-Scroll {
+    param([string]$Target, [switch]$InFolder)
+
+    $values = @()
+    $dim = Get-ScreenSize -Target $Target
+    $midX = [int]($dim.Width / 2)
+    $fromY = [int]($dim.Height * 0.75)
+    $toY = [int]($dim.Height * 0.30)
+    $swipes = $ScrollSwipes
 
     Stop-App -Target $Target
     Start-Sleep -Milliseconds 500
@@ -268,37 +443,109 @@ function Measure-Navigation {
     Start-Sleep -Seconds 3
 
     for ($i = 1; $i -le $Runs; $i++) {
-        # 先頭のフォルダをタップする（画面中央上部の最初のセル）
-        $size = (Invoke-AdbText @('-s', $Target, 'shell', 'wm', 'size')) -join ' '
-        $mSize = [regex]::Match($size, '(\d+)x(\d+)')
-        if (-not $mSize.Success) { throw '画面サイズを取得できませんでした' }
-        $w = [int]$mSize.Groups[1].Value
-        $h = [int]$mSize.Groups[2].Value
-        $tapX = [int]($w / 4)
-        $tapY = [int]($h / 3)
-
-        $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'tap', "$tapX", "$tapY") | Out-Null
-        Start-Sleep -Milliseconds 1200
-        $sw.Stop()
-        $openMs = $sw.ElapsedMilliseconds
-
-        # 戻る（グリッド→一覧）
-        $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
-        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'keyevent', 'KEYCODE_BACK') | Out-Null
-        Start-Sleep -Milliseconds 900
-        $sw2.Stop()
-
-        $values += [pscustomobject]@{
-            run      = $i
-            openMs   = $openMs
-            backMs   = $sw2.ElapsedMilliseconds
-            valueMs  = $openMs
-            source   = 'host_stopwatch_fixed_wait'
+        if ($InFolder) {
+            # 一覧の先頭付近のセルを開く（フォルダの中身をスクロールする）
+            $cellX = [int]($dim.Width / 4)
+            $cellY = [int]($dim.Height / 3)
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'tap', "$cellX", "$cellY") | Out-Null
+            Start-Sleep -Milliseconds 1500
+        } else {
+            # 毎回同じ位置から測るため、先頭まで戻す
+            for ($k = 0; $k -lt ($swipes + 2); $k++) {
+                Invoke-AdbText @('-s', $Target, 'shell', 'input', 'swipe',
+                    "$midX", "$toY", "$midX", "$fromY", '120') | Out-Null
+            }
+            Start-Sleep -Milliseconds 600
         }
-        Write-Host ("  nav run {0}: open={1}ms back={2}ms" -f $i, $openMs, $sw2.ElapsedMilliseconds)
-        Start-Sleep -Milliseconds 300
+
+        Reset-FrameStats -Target $Target
+        for ($k = 0; $k -lt $swipes; $k++) {
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'swipe',
+                "$midX", "$fromY", "$midX", "$toY", '180') | Out-Null
+        }
+        Start-Sleep -Milliseconds 900
+
+        $stats = Get-FrameStats -Target $Target
+        $pss = Get-TotalPssKb -Target $Target
+        $values += [pscustomobject]@{
+            run       = $i
+            valueMs   = $stats.p95
+            p50FrameMs = $stats.p50
+            p90FrameMs = $stats.p90
+            p95FrameMs = $stats.p95
+            jankyPct  = $stats.jankyPct
+            pssKb     = $pss
+            source    = 'gfxinfo_p95'
+        }
+        Write-Host ("  scroll run {0}: p95={1}ms janky={2}% pss={3}KB" -f `
+            $i, $stats.p95, $stats.jankyPct, $pss)
+
+        if ($InFolder) {
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'keyevent', 'KEYCODE_BACK') | Out-Null
+            Start-Sleep -Milliseconds 800
+        }
     }
+    return $values
+}
+
+# 検索バーに入力してから絞り込み結果が出るまでを測る (Issue #112)
+function Measure-Search {
+    param([string]$Target, [string]$QueryText = 'a')
+
+    # 検索はフォルダ一覧が表示されている状態から始める
+    Stop-App -Target $Target
+    Start-Sleep -Milliseconds 500
+    Invoke-AdbText @('-s', $Target, 'shell', 'am', 'start', '-n', "$Package/$Activity") | Out-Null
+    Start-Sleep -Seconds 3
+
+    $values = @()
+    for ($i = 1; $i -le $Runs; $i++) {
+        $doc = Get-UiXml -Target $Target
+        $open = Find-UiCenter -Document $doc -Pattern 'フォルダを検索'
+        if (-not $open) {
+            $values += [pscustomobject]@{
+                run = $i; valueMs = $null; chars = 0; pssKb = $null; source = 'search_bar_not_found'
+            }
+            Write-Host ("  search run {0}: 検索バーを開けませんでした" -f $i)
+            continue
+        }
+        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'tap', "$($open.X)", "$($open.Y)") | Out-Null
+        Start-Sleep -Milliseconds 700
+
+        Clear-Logcat -Target $Target
+        Invoke-AdbText @('-s', $Target, 'shell', 'input', 'text', $QueryText) | Out-Null
+
+        $duration = $null
+        $deadline = (Get-Date).AddMilliseconds(4000)
+        while ((Get-Date) -lt $deadline) {
+            $log = Get-StartupLog -Target $Target
+            $duration = Get-SpanValue -LogText $log -SpanName 'search_input>search_ready'
+            if ($duration -ne $null) { break }
+            Start-Sleep -Milliseconds 60
+        }
+        $pss = Get-TotalPssKb -Target $Target
+        $values += [pscustomobject]@{
+            run     = $i
+            valueMs = $duration
+            chars   = $QueryText.Length
+            pssKb   = $pss
+            source  = 'app_trace'
+        }
+        Write-Host ("  search run {0}: {1}ms" -f $i, $duration)
+
+        # 後片付け: 入力を消して検索モードを終了する
+        for ($k = 0; $k -lt 4; $k++) {
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'keyevent', 'KEYCODE_DEL') | Out-Null
+        }
+        Start-Sleep -Milliseconds 300
+        $doc2 = Get-UiXml -Target $Target
+        $close = Find-UiCenter -Document $doc2 -Pattern '検索を閉じる'
+        if ($close) {
+            Invoke-AdbText @('-s', $Target, 'shell', 'input', 'tap', "$($close.X)", "$($close.Y)") | Out-Null
+            Start-Sleep -Milliseconds 600
+        }
+    }
+    Stop-App -Target $Target
     return $values
 }
 
@@ -338,12 +585,23 @@ $target = Resolve-Target
 $device = Get-DeviceInfo -Target $target
 $imageCount = Get-ImageCount -Target $target
 
+# 計測したビルドの条件をアプリのログから取得する（-DisabledFeatures 指定が無いとき）
+if (-not $PSBoundParameters.ContainsKey('DisabledFeatures')) {
+    $disabledFromLog = Get-ReportedDisabledFeatures -Target $target
+    if ($disabledFromLog -ne $null) { $DisabledFeatures = $disabledFromLog }
+}
+
 Write-Host '=== 計測条件 ===' -ForegroundColor Cyan
 Write-Host ("端末: {0} (Android {1} / API {2})" -f $device.model, $device.android, $device.sdk)
 Write-Host ("アプリ: {0}" -f $device.appVersion)
 Write-Host ("画像: {0}" -f $(if ($imageCount) { "$imageCount 件" } else { '取得できません' }))
 Write-Host ("試行: {0} 回 / シナリオ: {1}" -f $Runs, $Scenario)
 Write-Host ("目標: 初回フレーム P50 < {0}ms" -f $TargetMs)
+
+# どの機能を切って測ったかを記録する (Issue #112)。buildConfigField の値は
+# apk 内の BuildConfig クラスに埋まっているため、端末側からは読めない。
+# 呼び出し側がスクリプト引数で渡した場合のみ記録する
+Write-Host ("無効化した機能: {0}" -f $(if ($DisabledFeatures) { $DisabledFeatures } else { 'なし（すべて有効）' }))
 Write-Host ''
 
 Disable-Animations -Target $target
@@ -369,6 +627,23 @@ try {
         $results['navigation'] = Get-Summary -Rows $rows -Name 'navigation'
         $rawRows += $rows | ForEach-Object { $_ | Add-Member -NotePropertyName scenario -NotePropertyValue 'navigation' -PassThru }
     }
+    if ($Scenario -in @('scroll')) {
+        Write-Host '--- 一覧スクロール (フレーム時間) ---' -ForegroundColor Yellow
+        $rows = Measure-Scroll -Target $target
+        $results['scroll_list'] = Get-Summary -Rows $rows -Name 'scroll_list'
+        $rawRows += $rows | ForEach-Object { $_ | Add-Member -NotePropertyName scenario -NotePropertyValue 'scroll_list' -PassThru }
+
+        Write-Host '--- グリッドスクロール (フレーム時間) ---' -ForegroundColor Yellow
+        $rows = Measure-Scroll -Target $target -InFolder
+        $results['scroll_grid'] = Get-Summary -Rows $rows -Name 'scroll_grid'
+        $rawRows += $rows | ForEach-Object { $_ | Add-Member -NotePropertyName scenario -NotePropertyValue 'scroll_grid' -PassThru }
+    }
+    if ($Scenario -in @('search')) {
+        Write-Host '--- 検索入力 → 結果 ---' -ForegroundColor Yellow
+        $rows = Measure-Search -Target $target
+        $results['search'] = Get-Summary -Rows $rows -Name 'search'
+        $rawRows += $rows | ForEach-Object { $_ | Add-Member -NotePropertyName scenario -NotePropertyValue 'search' -PassThru }
+    }
 }
 finally {
     Restore-Animations -Target $target
@@ -388,6 +663,7 @@ $report = [ordered]@{
     runs        = $Runs
     unit        = 'ms'
     targetMs    = $TargetMs
+    disabledFeatures = $DisabledFeatures
     scenarios   = $results
 }
 

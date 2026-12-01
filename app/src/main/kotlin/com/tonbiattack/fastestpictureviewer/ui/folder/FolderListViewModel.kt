@@ -15,6 +15,7 @@ import com.tonbiattack.fastestpictureviewer.data.LastViewedStore
 import com.tonbiattack.fastestpictureviewer.data.RecentFolderEntity
 import com.tonbiattack.fastestpictureviewer.data.RepresentativeImageRow
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
+import com.tonbiattack.fastestpictureviewer.perf.PerfFlags
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.MediaRescanHint
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -258,6 +260,9 @@ class FolderListViewModel(
     private val startedAtNanos = System.nanoTime()
     private var firstFrameLogged = false
 
+    /** 直近に計測ログを出した検索クエリ (Issue #112)。同じクエリで二重に記録しない */
+    private var lastTracedQuery = ""
+
     private val searchQuery = MutableStateFlow("")
     private val favoritesOnly = MutableStateFlow(false)
     private val tagFilter = MutableStateFlow(TagFilterState())
@@ -299,7 +304,13 @@ class FolderListViewModel(
     }
 
     /** 選択可能なタグ一覧。付与件数はバッジ表示のみに使い、絞り込みには使わない */
-    private val tagsFlow = repository.observeTagsWithCount().onStart { emit(emptyList()) }
+    private val tagsFlow =
+        if (PerfFlags.isDisabled(PerfFlags.TAGS)) {
+            // 性能切り分け用: タグの読み込みを止めて比較する (Issue #112)
+            flowOf(emptyList<TagWithCount>())
+        } else {
+            repository.observeTagsWithCount().onStart { emit(emptyList()) }
+        }
 
     private val scrollRestore = MutableStateFlow(
         ScrollRestore(loaded = false, anchorFolderKey = null, fallbackIndex = 0, offsetPx = 0)
@@ -347,8 +358,9 @@ class FolderListViewModel(
             // StateFlow は同一値の再発行をしないため、そのまま購読する
             viewSettings.sortMode.collect { mode -> loadScrollRestore(mode) }
         }
-        // 実体が見つからない画像の件数を初回に読み込む (Issue #80)
-        refreshStaleCount()
+        // 実体が見つからない画像の件数を初回に読み込む (Issue #80)。
+        // 性能切り分け用に止められるようにしてある (Issue #112)
+        if (!PerfFlags.isDisabled(PerfFlags.STALE_COUNT)) refreshStaleCount()
         StartupTrace.mark("vm_init_end")
     }
 
@@ -438,6 +450,17 @@ class FolderListViewModel(
                             !context.filter.favoritesOnly || folder.isFavorite
                         val matchesTag = matchesTagFilter(folder, context.filter.tagFilter)
                         matchesQuery && matchesFavorite && matchesTag
+                    }
+
+                    // 計測: 検索入力から絞り込み結果ができるまで (Issue #112)。
+                    // 入力のたびに全件を走査するため、ここが重いと打鍵が引っかかる
+                    val tracedQuery = context.filter.query
+                    if (tracedQuery != lastTracedQuery) {
+                        lastTracedQuery = tracedQuery
+                        if (tracedQuery.isNotBlank()) {
+                            StartupTrace.mark("search_ready")
+                            StartupTrace.span("search_input", "search_ready")
+                        }
                     }
 
                     val resumeFolder = if (context.isFiltered || !context.showResumeCard) {
@@ -587,6 +610,8 @@ class FolderListViewModel(
 
     /** フォルダ名検索の入力を更新する */
     fun onSearchQueryChange(query: String) {
+        // 計測: 入力から結果が反映されるまでを測る (Issue #112)
+        StartupTrace.mark("search_input")
         searchQuery.value = query
     }
 

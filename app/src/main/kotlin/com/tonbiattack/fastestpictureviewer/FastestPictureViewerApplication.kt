@@ -269,6 +269,9 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         StartupTrace.mark("app_oncreate_start")
+        // どの機能を切って計測したビルドかをログに残す (Issue #112)。
+        // 計測スクリプトはこの行を読んで条件を記録する
+        StartupTrace.event("perf_disabled=${BuildConfig.DISABLED_FEATURES}")
         // 画像キャッシュは DB に依存しないため、先に必ず作る
         imageLoader = buildImageLoader()
         StartupTrace.mark("image_loader_ready")
