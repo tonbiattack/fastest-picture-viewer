@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tonbiattack.fastestpictureviewer.core.util.FolderNames
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
+import com.tonbiattack.fastestpictureviewer.ui.grid.ImageGridViewSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,14 +65,50 @@ data class FavoriteImagesUiState(
  *
  * 全件表示は「フォルダの最終更新日時降順 → フォルダキー昇順 → フォルダ内の自然順」で
  * 取得した一覧をそのまま使い、フォルダ単位のまとまりを維持する。
+ *
+ * スクロール位置は一覧ごと (フォルダ別・全件・選択中のフォルダ) に保存し、
+ * 画面を開き直したときに同じ位置へ戻す。
  */
 class FavoriteImagesViewModel(
-    private val repository: GalleryRepository
+    private val repository: GalleryRepository,
+    private val gridViewSettings: ImageGridViewSettings
 ) : ViewModel() {
 
     private val mode = MutableStateFlow(FavoriteViewMode.FOLDERS)
     private val selectedFolderKey = MutableStateFlow<String?>(null)
     private val favoriteMutex = Mutex()
+
+    private val scroll = FavoriteScrollCoordinator(
+        scope = viewModelScope,
+        load = { listKey ->
+            repository.getScrollPosition(listKey)?.let { saved ->
+                FavoriteScrollRestore(
+                    loaded = true,
+                    anchorKey = saved.anchorItemId,
+                    fallbackIndex = saved.anchorIndex,
+                    offsetPx = saved.anchorOffsetPx
+                )
+            }
+        },
+        save = { listKey, anchorKey, index, offsetPx ->
+            repository.saveScrollPosition(listKey, anchorKey, index, offsetPx)
+        },
+        isEnabled = { gridViewSettings.restoreScrollPosition.value }
+    )
+
+    /** 一覧キーごとの復元情報 */
+    val scrollRestores: StateFlow<Map<String, FavoriteScrollRestore>> = scroll.restores
+
+    init {
+        scroll.restore(FavoriteScrollKeys.FOLDERS)
+        scroll.restore(FavoriteScrollKeys.ALL)
+        // 復元を無効にしたら、次に開いたときに古い位置へ飛ばないよう状態を捨てる
+        viewModelScope.launch {
+            gridViewSettings.restoreScrollPosition.collect { enabled ->
+                if (!enabled) scroll.reset()
+            }
+        }
+    }
 
     val uiState: StateFlow<FavoriteImagesUiState> = combine(
         repository.observeFavoriteImages(null),
@@ -106,11 +143,27 @@ class FavoriteImagesViewModel(
     /** フォルダ別表示からフォルダを選ぶ */
     fun selectFolder(folderKey: String) {
         selectedFolderKey.value = folderKey
+        scroll.restore(FavoriteScrollKeys.folder(folderKey))
     }
 
     /** 選択中のフォルダを閉じる */
     fun clearSelection() {
         selectedFolderKey.value = null
+    }
+
+    /** 一覧のスクロール位置を受け取る。落ち着いてから保存する */
+    fun onScrollPositionChanged(
+        listKey: String,
+        anchorKey: String?,
+        index: Int,
+        offsetPx: Int
+    ) {
+        scroll.onScroll(listKey, anchorKey, index, offsetPx)
+    }
+
+    /** 画面を離れるときに待ち中のスクロール位置を書き出す */
+    fun flushScrollPosition() {
+        scroll.flushAll()
     }
 
     /** お気に入りを解除する。一覧は Room の Flow 経由で更新される */

@@ -21,4 +21,23 @@ object ScrollPositionResolver {
         }
         return fallbackIndex.coerceIn(0, images.lastIndex)
     }
+
+    /**
+     * 一覧の要素キーから復元する先頭インデックスを決める。
+     *
+     * お気に入り画面のように、画像以外の要素（フォルダ見出しなど）が
+     * 混ざる一覧でも使えるようにキー文字列で解決する。
+     */
+    fun resolveInKeys(
+        keys: List<String>,
+        anchorKey: String?,
+        fallbackIndex: Int
+    ): Int {
+        if (keys.isEmpty()) return 0
+        if (anchorKey != null) {
+            val index = keys.indexOf(anchorKey)
+            if (index >= 0) return index
+        }
+        return fallbackIndex.coerceIn(0, keys.lastIndex)
+    }
 }
