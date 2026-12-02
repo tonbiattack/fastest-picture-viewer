@@ -90,9 +90,20 @@ class ImageViewerViewModel(
         else -> false
     }
 
+    /**
+     * グリッドでタップした画像の ID。
+     *
+     * お気に入りのみ表示など絞り込み中は、グリッドの並び順と
+     * ここで読む一覧の並び順が一致しないことがある。位置ではなく ID を
+     * 手がかりにすることで、タップした画像を確実に開く (Issue #157)
+     */
+    private val requestedItemId: String? =
+        savedStateHandle.get<String>(KEY_ITEM_ID)?.takeIf { it.isNotEmpty() }
+
     private val imagesFlow: Flow<List<ImageItem>> =
-        if (favoritesOnly) {
-            repository.observeFavoriteImages(favoriteFolderFilter)
+        if (favoritesOnly && favoriteFolderFilter == null) {
+            // フォルダをまたぐお気に入り一覧は専用クエリで読む
+            repository.observeFavoriteImages(null)
         } else {
             // グリッドと同じ並び順で読む (Issue #137)。
             // フォルダ個別の上書きも反映する (Issue #143)
@@ -124,13 +135,21 @@ class ImageViewerViewModel(
         overrides.forEach { (itemId, favorite) ->
             if (favorite) favoriteIds.add(itemId) else favoriteIds.remove(itemId)
         }
+        // フォルダ内のお気に入りは、グリッドと同じ並び順で読んだ一覧を絞り込む。
+        // 専用クエリ（常に名前順）だと並び順がグリッドとずれる (Issue #157)。
+        // フォルダをまたぐ一覧はクエリ側で絞り込み済みなのでそのまま使う
+        val visibleImages = if (favoritesOnly && favoriteFolderFilter != null) {
+            images.filter { it.id in favoriteIds }
+        } else {
+            images
+        }
         ImageViewerUiState(
-            images = images,
-            initialIndex = if (openFromEnd && images.isNotEmpty()) {
+            images = visibleImages,
+            initialIndex = if (openFromEnd && visibleImages.isNotEmpty()) {
                 // 前のフォルダから移動したときは末尾の画像から開く (Issue #57)
-                images.lastIndex
+                visibleImages.lastIndex
             } else {
-                requestedIndex.coerceIn(0, (images.size - 1).coerceAtLeast(0))
+                resolveInitialIndex(visibleImages)
             },
             favoriteIds = favoriteIds,
             startsWithLastImage = openFromEnd
@@ -140,6 +159,19 @@ class ImageViewerViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ImageViewerUiState(images = emptyList(), initialIndex = requestedIndex)
     )
+
+    /**
+     * 起動時に表示する位置を決める。
+     *
+     * タップした画像の ID が分かっていればその位置を優先し、無い場合だけ
+     * 経路で渡された位置を使う (Issue #157)
+     */
+    private fun resolveInitialIndex(images: List<ImageItem>): Int {
+        if (images.isEmpty()) return 0
+        val byId = requestedItemId?.let { id -> images.indexOfFirst { it.id == id } } ?: -1
+        if (byId >= 0) return byId
+        return requestedIndex.coerceIn(0, images.lastIndex)
+    }
 
     /** ページ移動時の位置保持 (プロセス再生成後に同じ画像を開く) */
     fun onPageChanged(index: Int) {
@@ -268,5 +300,6 @@ class ImageViewerViewModel(
         private const val KEY_PAGE = "currentPage"
         private const val KEY_FROM_END = "fromEnd"
         private const val KEY_FAVORITES_ONLY = "favoritesOnly"
+        private const val KEY_ITEM_ID = "itemId"
     }
 }
