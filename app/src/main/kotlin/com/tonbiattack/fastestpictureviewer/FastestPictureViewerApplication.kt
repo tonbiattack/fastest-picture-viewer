@@ -177,7 +177,7 @@ class AppContainer(
                 modelClass.isAssignableFrom(ExcludedFoldersViewModel::class.java) ->
                     ExcludedFoldersViewModel(repository)
                 modelClass.isAssignableFrom(FavoriteImagesViewModel::class.java) ->
-                    FavoriteImagesViewModel(repository)
+                    FavoriteImagesViewModel(repository, imageGridViewSettings)
                 modelClass.isAssignableFrom(ImageGridViewModel::class.java) ->
                     ImageGridViewModel(repository, savedStateHandle, imageGridViewSettings)
                 modelClass.isAssignableFrom(ImageViewerViewModel::class.java) ->

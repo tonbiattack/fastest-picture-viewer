@@ -47,4 +47,22 @@ class ScrollPositionResolverTest {
     fun `画像が0件でもクラッシュしない`() {
         assertEquals(0, ScrollPositionResolver.resolve(emptyList(), "a", 10))
     }
+
+    @Test
+    fun `キー一覧でもアンカーから位置を決める`() {
+        val keys = listOf("header:v:Pictures/A/", "a", "b", "c")
+        assertEquals(2, ScrollPositionResolver.resolveInKeys(keys, "b", fallbackIndex = 0))
+    }
+
+    @Test
+    fun `キー一覧でアンカーが無ければ保存位置へフォールバックする`() {
+        val keys = listOf("header:x", "a", "b")
+        assertEquals(2, ScrollPositionResolver.resolveInKeys(keys, "gone", fallbackIndex = 2))
+        assertEquals(2, ScrollPositionResolver.resolveInKeys(keys, null, fallbackIndex = 99))
+    }
+
+    @Test
+    fun `キー一覧が0件でもクラッシュしない`() {
+        assertEquals(0, ScrollPositionResolver.resolveInKeys(emptyList(), "a", 5))
+    }
 }

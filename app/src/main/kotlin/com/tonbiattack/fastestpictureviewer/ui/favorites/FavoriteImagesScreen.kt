@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,8 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +58,7 @@ import coil.compose.AsyncImage
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.image.toImageRequest
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
+import com.tonbiattack.fastestpictureviewer.ui.grid.ScrollPositionResolver
 
 /**
  * お気に入り画像の一覧画面。
@@ -66,7 +75,13 @@ fun FavoriteImagesScreen(
     modifier: Modifier = Modifier
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val restores = viewModel.scrollRestores.collectAsStateWithLifecycle().value
     val selected = state.selectedFolderKey
+
+    // 画面を離れるときにスクロール位置を書き出す
+    DisposableEffect(Unit) {
+        onDispose { viewModel.flushScrollPosition() }
+    }
 
     BackHandler(enabled = selected != null) {
         viewModel.clearSelection()
@@ -130,23 +145,32 @@ fun FavoriteImagesScreen(
                 )
 
                 selected != null -> SelectedFolderGrid(
+                    listKey = FavoriteScrollKeys.folder(selected),
+                    restore = restores[FavoriteScrollKeys.folder(selected)],
                     images = state.selectedImages,
                     onOpen = { index -> onOpenFavoriteImage(selected, index) },
-                    onRemove = viewModel::removeFavorite
+                    onRemove = viewModel::removeFavorite,
+                    onScroll = viewModel::onScrollPositionChanged
                 )
 
                 state.mode == FavoriteViewMode.FOLDERS -> FavoriteFolderGrid(
+                    listKey = FavoriteScrollKeys.FOLDERS,
+                    restore = restores[FavoriteScrollKeys.FOLDERS],
                     groups = state.groups,
-                    onSelect = viewModel::selectFolder
+                    onSelect = viewModel::selectFolder,
+                    onScroll = viewModel::onScrollPositionChanged
                 )
 
                 else -> FavoriteAllGrid(
+                    listKey = FavoriteScrollKeys.ALL,
+                    restore = restores[FavoriteScrollKeys.ALL],
                     groups = state.groups,
                     allIndexById = state.allIndexById,
                     onOpen = { itemId ->
                         onOpenFavoriteImage(null, state.allIndexById[itemId] ?: 0)
                     },
-                    onRemove = viewModel::removeFavorite
+                    onRemove = viewModel::removeFavorite,
+                    onScroll = viewModel::onScrollPositionChanged
                 )
             }
         }
@@ -155,10 +179,16 @@ fun FavoriteImagesScreen(
 
 @Composable
 private fun FavoriteFolderGrid(
+    listKey: String,
+    restore: FavoriteScrollRestore?,
     groups: List<FavoriteFolderGroup>,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    onScroll: (String, String?, Int, Int) -> Unit
 ) {
+    val keys = remember(groups) { groups.map { it.folderKey } }
+    val gridState = rememberFavoriteGridScroll(listKey, restore, { keys }, onScroll)
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,11 +246,17 @@ private fun FavoriteFolderCard(
 
 @Composable
 private fun SelectedFolderGrid(
+    listKey: String,
+    restore: FavoriteScrollRestore?,
     images: List<ImageItem>,
     onOpen: (Int) -> Unit,
-    onRemove: (String) -> Unit
+    onRemove: (String) -> Unit,
+    onScroll: (String, String?, Int, Int) -> Unit
 ) {
+    val keys = remember(images) { images.map { it.id } }
+    val gridState = rememberFavoriteGridScroll(listKey, restore, { keys }, onScroll)
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(3),
         contentPadding = PaddingValues(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -239,12 +275,26 @@ private fun SelectedFolderGrid(
 
 @Composable
 private fun FavoriteAllGrid(
+    listKey: String,
+    restore: FavoriteScrollRestore?,
     groups: List<FavoriteFolderGroup>,
     allIndexById: Map<String, Int>,
     onOpen: (String) -> Unit,
-    onRemove: (String) -> Unit
+    onRemove: (String) -> Unit,
+    onScroll: (String, String?, Int, Int) -> Unit
 ) {
+    // 見出しと画像を並べた順のキー一覧 (復元位置の解決に使う)
+    val keys = remember(groups) {
+        buildList {
+            groups.forEach { group ->
+                add(favoriteHeaderKey(group.folderKey))
+                group.images.forEach { add(it.id) }
+            }
+        }
+    }
+    val gridState = rememberFavoriteGridScroll(listKey, restore, { keys }, onScroll)
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(3),
         contentPadding = PaddingValues(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -253,7 +303,7 @@ private fun FavoriteAllGrid(
     ) {
         groups.forEach { group ->
             item(
-                key = "header:${group.folderKey}",
+                key = favoriteHeaderKey(group.folderKey),
                 span = { GridItemSpan(maxLineSpan) }
             ) {
                 Row(
@@ -287,6 +337,51 @@ private fun FavoriteAllGrid(
         }
     }
 }
+
+/**
+ * お気に入りの一覧で使うグリッド状態。
+ *
+ * 保存位置の読み込みが終わったら一度だけその位置へ移動し、以降のスクロールを
+ * [onScroll] に流して保存できるようにする。復元前に 0 番目を保存してしまわないよう、
+ * 復元が終わるまではスクロール位置を通知しない。
+ */
+@Composable
+private fun rememberFavoriteGridScroll(
+    listKey: String,
+    restore: FavoriteScrollRestore?,
+    keysProvider: () -> List<String>,
+    onScroll: (String, String?, Int, Int) -> Unit
+): LazyGridState {
+    val state = rememberLazyGridState()
+    val keys by rememberUpdatedState(keysProvider())
+    var restored by remember(listKey) { mutableStateOf(false) }
+    val restoreInfo = restore ?: FavoriteScrollRestore()
+
+    LaunchedEffect(listKey, restoreInfo.loaded, keys.size) {
+        if (restored || !restoreInfo.loaded || keys.isEmpty()) return@LaunchedEffect
+        val target = ScrollPositionResolver.resolveInKeys(
+            keys = keys,
+            anchorKey = restoreInfo.anchorKey,
+            fallbackIndex = restoreInfo.fallbackIndex
+        )
+        if (target > 0 || restoreInfo.offsetPx > 0) {
+            state.scrollToItem(target, restoreInfo.offsetPx.coerceAtLeast(0))
+        }
+        // 移動が終わってから保存を始める (0 番目の位置で上書きしない)
+        restored = true
+    }
+
+    LaunchedEffect(listKey, restored, state) {
+        if (!restored) return@LaunchedEffect
+        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+            .collect { (index, offset) -> onScroll(listKey, keys.getOrNull(index), index, offset) }
+    }
+
+    return state
+}
+
+/** 全件表示のフォルダ見出しのキー */
+private fun favoriteHeaderKey(folderKey: String): String = "header:$folderKey"
 
 @Composable
 private fun FavoriteImageCell(
