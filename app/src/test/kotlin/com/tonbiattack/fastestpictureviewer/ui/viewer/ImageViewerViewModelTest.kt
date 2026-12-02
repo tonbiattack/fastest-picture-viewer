@@ -50,7 +50,9 @@ class ImageViewerViewModelTest {
 
     private class FakeRepository(
         private val images: List<ImageItem>,
-        private val favoriteImages: List<ImageItem> = emptyList()
+        private val favoriteImages: List<ImageItem> = emptyList(),
+        /** 最初からお気に入り登録されている画像 ID (Issue #157 の確認用) */
+        initialFavoriteIds: List<String> = emptyList()
     ) : GalleryRepository {
         override val syncStatus: StateFlow<SyncStatus> = MutableStateFlow(SyncStatus.IDLE)
         override fun observeFolderSummaries(): Flow<List<FolderSummaryRow>> = MutableStateFlow(emptyList())
@@ -62,7 +64,9 @@ class ImageViewerViewModelTest {
             sortMode: ImageSortMode
         ): Flow<List<ImageItem>> = MutableStateFlow(images)
 
-        private val favoritesFlow = MutableStateFlow<List<FavoriteImageEntity>>(emptyList())
+        private val favoritesFlow = MutableStateFlow<List<FavoriteImageEntity>>(
+            initialFavoriteIds.map { FavoriteImageEntity(itemId = it, addedAtSec = 1L) }
+        )
         override fun observeFavorites(): Flow<List<FavoriteImageEntity>> = favoritesFlow
         override suspend fun setFavorite(itemId: String, favorite: Boolean) {
             favoritesFlow.value = if (favorite) {
@@ -228,6 +232,71 @@ class ImageViewerViewModelTest {
 
         assertEquals(listOf(all[1].id, all[3].id), vm.uiState.value.images.map { it.id })
         assertEquals(1, vm.uiState.value.initialIndex)
+    }
+
+    @Test
+    fun `フォルダ内のお気に入りのみ表示はグリッドと同じ並び順で絞り込む`() = runTest {
+        // グリッドは更新日時の新しい順、お気に入り専用クエリは名前順。
+        // 位置をそのまま使うと別の画像が開くため、グリッドと同じ並びで絞り込む (Issue #157)
+        val all = images(5)
+        val gridOrder = all.reversed()
+        val handle = SavedStateHandle(
+            mapOf(
+                "folderKey" to "v:Pictures/",
+                "startIndex" to 0,
+                "favoritesOnly" to "true",
+                "itemId" to all[1].id
+            )
+        )
+        val vm = ImageViewerViewModel(
+            FakeRepository(gridOrder, initialFavoriteIds = listOf(all[1].id, all[3].id)),
+            handle
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(listOf(all[3].id, all[1].id), state.images.map { it.id })
+        // タップした画像 (all[1]) が開くこと。位置 0 の all[3] ではない
+        assertEquals(all[1].id, state.images[state.initialIndex].id)
+    }
+
+    @Test
+    fun `検索で絞り込んだグリッドから開いてもタップした画像が開く`() = runTest {
+        // 検索中はグリッドだけが絞り込まれる。位置ではなく ID で解決する (Issue #157)
+        val all = images(5)
+        val vm = ImageViewerViewModel(
+            FakeRepository(all),
+            SavedStateHandle(
+                mapOf(
+                    "folderKey" to "v:Pictures/",
+                    "startIndex" to 0,
+                    "itemId" to all[4].id
+                )
+            )
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(4, vm.uiState.value.initialIndex)
+    }
+
+    @Test
+    fun `画像IDが一覧に無ければ位置を使う`() = runTest {
+        val vm = ImageViewerViewModel(
+            FakeRepository(images(5)),
+            SavedStateHandle(
+                mapOf(
+                    "folderKey" to "v:Pictures/",
+                    "startIndex" to 2,
+                    "itemId" to "not-found"
+                )
+            )
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(2, vm.uiState.value.initialIndex)
     }
 
     @Test

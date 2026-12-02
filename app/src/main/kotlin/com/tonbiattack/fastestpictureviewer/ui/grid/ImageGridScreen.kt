@@ -94,7 +94,7 @@ import android.content.res.Configuration
 fun ImageGridScreen(
     viewModel: ImageGridViewModel,
     onBack: () -> Unit,
-    onOpenViewer: (folderKey: String, index: Int) -> Unit,
+    onOpenViewer: (folderKey: String, index: Int, itemId: String, favoritesOnly: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
@@ -413,7 +413,16 @@ fun ImageGridScreen(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(2.dp))
-                                                .clickable { onOpenViewer(state.folderKey ?: "", index) }
+                                                // 絞り込み中は位置が一覧と一致しないため、
+                                                // 画像 ID と絞り込み状態もビューアへ渡す (Issue #157)
+                                                .clickable {
+                                                    onOpenViewer(
+                                                        state.folderKey ?: "",
+                                                        index,
+                                                        image.id,
+                                                        state.favoritesOnly
+                                                    )
+                                                }
                                         )
                                         // 右上の星でお気に入りを直接切り替える。
                                         // 6列などセルが小さい場合は星を縮小して画像を隠しすぎないようにする。

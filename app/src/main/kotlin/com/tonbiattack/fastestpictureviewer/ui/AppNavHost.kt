@@ -76,20 +76,31 @@ object Routes {
     const val BACKUP = "backup"
     const val HELP = "help"
     const val IMAGE_GRID = "images/{folderKey}"
-    const val IMAGE_VIEWER = "viewer/{folderKey}/{startIndex}?favoritesOnly={favoritesOnly}&fromEnd={fromEnd}"
+    const val IMAGE_VIEWER =
+        "viewer/{folderKey}/{startIndex}?favoritesOnly={favoritesOnly}&fromEnd={fromEnd}&itemId={itemId}"
 
-    /** フォルダ識別子に "/" や ":" を含むため、全特殊文字をエンコードして渡す */
-    private fun encode(folderKey: String): String = Uri.encode(folderKey, "")
+    /** フォルダ識別子や画像 ID に "/" や ":" を含むため、全特殊文字をエンコードして渡す */
+    private fun encode(value: String): String = Uri.encode(value, "")
 
     fun imageGrid(folderKey: String): String = "images/${encode(folderKey)}"
+
     fun imageViewer(
         folderKey: String,
         index: Int,
         favoritesOnly: Boolean = false,
         /** 前のフォルダから移動したときは末尾の画像から開く (Issue #57) */
-        fromEnd: Boolean = false
-    ): String =
-        "viewer/${encode(folderKey)}/$index?favoritesOnly=$favoritesOnly&fromEnd=$fromEnd"
+        fromEnd: Boolean = false,
+        /**
+         * タップした画像の ID。
+         *
+         * 絞り込み中はグリッドとビューアの並び順が一致しないことがあるため、
+         * 位置ではなく ID を手がかりに同じ画像を開けるようにする (Issue #157)
+         */
+        itemId: String? = null
+    ): String {
+        val base = "viewer/${encode(folderKey)}/$index?favoritesOnly=$favoritesOnly&fromEnd=$fromEnd"
+        return if (itemId.isNullOrEmpty()) base else "$base&itemId=${encode(itemId)}"
+    }
 }
 
 /**
@@ -280,8 +291,15 @@ fun AppNavHost(
             ImageGridScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenViewer = { folderKey, index ->
-                    navController.navigate(Routes.imageViewer(folderKey, index))
+                onOpenViewer = { folderKey, index, itemId, favoritesOnly ->
+                    navController.navigate(
+                        Routes.imageViewer(
+                            folderKey = folderKey,
+                            index = index,
+                            favoritesOnly = favoritesOnly,
+                            itemId = itemId
+                        )
+                    )
                 }
             )
         }
@@ -298,6 +316,12 @@ fun AppNavHost(
                 navArgument("fromEnd") {
                     type = NavType.BoolType
                     defaultValue = false
+                },
+                // タップした画像の ID。絞り込み中も同じ画像を開くために使う (Issue #157)
+                navArgument("itemId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) {
