@@ -1,0 +1,156 @@
+# Play ストアのクローズドテストへアップロードする AAB を作る。
+#
+# 使い方:
+#   1. GitHub の Actions で「Play AAB」を選び、tag にバージョンのタグ（例: v0.6.3）を入れて実行
+#      （タグ push でも自動で走る）
+#   2. 完了後、実行ページの Artifacts から pictobi-aab を取得
+#   3. Play Console のクローズドテストでその AAB をアップロードする（docs/play-release.md）
+#
+# 署名は Release ワークフローと同じシークレット（SIGNING_*）を使う。
+# 同じ鍵で署名するので、Play 経由の更新と Obtainium 経由の更新が両立する。
+name: Play AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'バージョンの基準にするタグ（例: v0.6.3）。空なら最新タグを使う'
+        required: false
+        type: string
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build signed AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 最新タグを引くため履歴をすべて取得する
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # タグからバージョンを決める。v0.6.3 なら versionName=0.6.3 / versionCode=603
+      - name: Resolve version from tag
+        id: version
+        run: |
+          set -euo pipefail
+
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then
+            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+              TAG="$GITHUB_REF_NAME"
+            else
+              TAG="$(git describe --tags --abbrev=0)"
+            fi
+          fi
+
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::タグ '$TAG' は v<major>.<minor>.<patch> 形式ではありません"
+            exit 1
+          fi
+
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          CODE=$(( MAJOR * 10000 + MINOR * 100 + PATCH ))
+
+          echo "versionName=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Play 用 AAB: $VERSION (versionCode=$CODE)"
+
+      # 壊れたコードをストアに出さないよう、ビルド前にもテストを通す
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+
+      - name: Decode keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SIGNING_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::SIGNING_KEYSTORE_BASE64 が未設定です。docs/signing-policy.md の手順でシークレットを登録してください"
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/pictobi-release.jks"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "FPV_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+
+      - name: Bundle release AAB
+        env:
+          FPV_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          FPV_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          FPV_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:bundleRelease \
+            "-Pfpv.versionCode=${{ steps.version.outputs.versionCode }}" \
+            "-Pfpv.versionName=${{ steps.version.outputs.versionName }}" \
+            --console=plain --no-daemon
+
+      # 署名が想定の証明書か照合する。別の鍵で上げると Play のアップロードが弾かれ、
+      # 将来の更新もできなくなるため、ここで止める
+      - name: Verify signature
+        env:
+          EXPECTED_CERT_SHA256: '974205ee404b36fd15c11171f0f6a10f040cdd78140228757fb20b0c99056310'
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB" ]; then
+            echo "::error::release AAB が見つかりません"
+            exit 1
+          fi
+
+          # AAB は jarsigner の v1 署名なので keytool で証明書を読める
+          OUTPUT="$(keytool -printcert -jarfile "$AAB")"
+          echo "$OUTPUT"
+          ACTUAL="$(echo "$OUTPUT" | tr -d ':' | grep -oiE '[0-9a-f]{64}' | head -1 | tr 'A-F' 'a-f')"
+          if [ "$ACTUAL" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::署名証明書が想定と違います（actual=$ACTUAL）"
+            exit 1
+          fi
+
+      - name: Rename AAB
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/bundle/release/app-release.aab \
+             "dist/Pictobi-${{ steps.version.outputs.versionName }}.aab"
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictobi-aab
+          path: dist/*.aab
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-aab-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
