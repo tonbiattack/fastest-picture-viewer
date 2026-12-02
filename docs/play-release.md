@@ -64,6 +64,20 @@ powershell -ExecutionPolicy Bypass -File scripts\build-aab.ps1 -VerifyOnly
 - ビルドが成功したか
 - `jarsigner` で署名が有効か
 
+### 署名鍵が手元に無いとき（GitHub Actions で作る）
+
+リリース鍵は GitHub のシークレットにだけ置いているため、手元に鍵が無い環境では上のスクリプトを使えない。
+その場合は `Play AAB` ワークフロー（`.github/workflows/play-aab.yml`）で作る。
+
+1. GitHub の Actions → `Play AAB` → Run workflow で、`tag` にバージョンのタグ（例: `v0.6.3`）を入れて実行する
+2. 完了後、実行ページの Artifacts から `pictobi-aab` を取得する
+3. Play Console のクローズドテストでその AAB をアップロードする
+
+このワークフローは次を確認してから Artifacts に載せる。
+
+- 単体テストが通ること
+- `keytool -printcert -jarfile` で読んだ署名証明書が `docs/signing-policy.md` の SHA-256 と一致すること
+
 ## 4. 署名の考え方（重要）
 
 Play に公開すると、**署名の扱いが GitHub Releases と変わる**。
