@@ -41,8 +41,31 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # Robolectric は android-all をテスト実行時に Maven Central から取得して
+      # ~/.m2/repository に置く。この取得が失敗すると無関係なテストがまとめて
+      # 落ちる (Issue #156)。Gradle のキャッシュ対象外なので個別にキャッシュする。
+      - name: Cache Robolectric android-all
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
+      # 依存取得の一時的な失敗で赤にならないよう、失敗時だけ 1 回再試行する。
+      # 本物のテスト失敗でも 2 回目も失敗するので、結果は変わらない。
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+        run: |
+          set +e
+          ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::単体テストが失敗しました。Robolectric の依存取得失敗なら再試行で通る可能性があるため、1 回だけやり直します。"
+            sleep 5
+            ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+            status=$?
+          fi
+          exit "$status"
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --console=plain --no-daemon
