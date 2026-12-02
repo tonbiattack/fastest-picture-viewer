@@ -68,6 +68,17 @@ python -X utf8 scripts\ui_find.py captures\u.xml "タグ"
 実機が必要な connectedDebugAndroidTest は CI では実行しない。
 署名鍵や個人情報は使わず、debug ビルドのみを対象にしている。
 
+### Robolectric の依存取得と再試行（Issue #156）
+
+Robolectric はテスト実行時に `android-all-instrumented` を Maven Central から取得し、
+`~/.m2/repository` に置く。Gradle のキャッシュには含まれないため、CI では次の 2 つで安定させている。
+
+- `~/.m2/repository/org/robolectric` を `actions/cache` でキャッシュする（キーは `gradle/libs.versions.toml`）
+- 単体テストのステップは失敗時に 1 回だけ再試行する
+
+この取得に失敗すると `MavenArtifactFetcher` の `AssertionError`（原因は `java.io.IOException`）で
+**無関係なテストがまとめて落ちる**。実際の失敗ログは 394 件中 36 件が同じ理由で失敗していた。
+
 ## 性能計測（benchmark.ps1）
 
 起動・復帰・フォルダ遷移を繰り返し測り、P50/P95 を JSON/CSV に残す。
