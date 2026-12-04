@@ -47,13 +47,13 @@ class ImageGridViewSettingsTest {
     }
 
     @Test
-    fun `範囲外の列数は2から6に丸められる`() {
+    fun `範囲外の列数は1から8に丸められる`() {
         val settings = SharedPreferencesImageGridViewSettings(context)
         settings.setColumnCount(9)
-        assertEquals(6, settings.columnCount.value)
+        assertEquals(8, settings.columnCount.value)
 
         settings.setColumnCount(0)
-        assertEquals(2, settings.columnCount.value)
+        assertEquals(1, settings.columnCount.value)
     }
 
     @Test
@@ -115,7 +115,7 @@ class ImageGridViewSettingsTest {
             .commit()
 
         val settings = SharedPreferencesImageGridViewSettings(context)
-        assertEquals(6, settings.portraitColumnCount.value)
+        assertEquals(8, settings.portraitColumnCount.value)
     }
 
     // ---- 並び順 (Issue #130) ----

@@ -111,6 +111,7 @@ import com.tonbiattack.fastestpictureviewer.ui.components.ActiveFavoritesFilterB
 import com.tonbiattack.fastestpictureviewer.ui.components.CompactSearchBar
 import com.tonbiattack.fastestpictureviewer.ui.components.FastScroller
 import com.tonbiattack.fastestpictureviewer.ui.components.ScrollToTopButton
+import com.tonbiattack.fastestpictureviewer.ui.grid.pinchToColumns
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -554,6 +555,7 @@ fun FolderListScreen(
                         FolderGrid(
                             folders = state.folders,
                             columnCount = state.columnCount,
+                            onColumnCountChange = viewModel::setColumnCount,
                             initialIndex = state.initialIndex,
                             initialOffset = state.initialOffset,
                             onScrollPositionChanged = viewModel::onScrollPositionChanged,
@@ -724,6 +726,16 @@ private fun DisplaySettingsDialog(
                         )
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (count in 5..8) {
+                        FilterChip(
+                            selected = columnCount == count,
+                            onClick = { onColumnCountChange(count) },
+                            label = { Text("${count}列") }
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(16.dp))
                 Text("フォルダ一覧の並び順", style = MaterialTheme.typography.bodyMedium)
@@ -816,6 +828,8 @@ private fun DisplaySettingsDialog(
 private fun FolderGrid(
     folders: List<FolderUiModel>,
     columnCount: Int,
+    /** ピンチで確定した列数を保存する (Issue #163) */
+    onColumnCountChange: (Int) -> Unit,
     initialIndex: Int,
     initialOffset: Int,
     onScrollPositionChanged: (Int, Int) -> Unit,
@@ -836,6 +850,9 @@ private fun FolderGrid(
         initialFirstVisibleItemScrollOffset = initialOffset
     )
 
+    // ピンチ中だけ列数を差し替える。指を離すと確定値を保存する (Issue #163)
+    var previewColumns by remember { mutableStateOf<Int?>(null) }
+
     // Issue #28: スクロール位置を並び順ごとに ViewModel 経由で保存する
     LaunchedEffect(gridState) {
         snapshotFlow {
@@ -848,9 +865,15 @@ private fun FolderGrid(
         onDispose { onFlushScrollPosition() }
     }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.pinchToColumns(
+            baseColumns = columnCount,
+            onPreviewChange = { previewColumns = it },
+            onCommit = onColumnCountChange
+        )
+    ) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(columnCount),
+            columns = GridCells.Fixed(previewColumns ?: columnCount),
             state = gridState,
             // 右端の FastScroller と重ならないよう終端に余白を確保する
             contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 24.dp, bottom = 8.dp),

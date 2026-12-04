@@ -44,10 +44,10 @@ class FolderViewSettingsTest {
     }
 
     @Test
-    fun `範囲外の列数は1から4に丸められる`() {
+    fun `範囲外の列数は1から8に丸められる`() {
         val settings = SharedPreferencesFolderViewSettings(context)
         settings.setColumnCount(9)
-        assertEquals(4, settings.columnCount.value)
+        assertEquals(8, settings.columnCount.value)
 
         settings.setColumnCount(0)
         assertEquals(1, settings.columnCount.value)

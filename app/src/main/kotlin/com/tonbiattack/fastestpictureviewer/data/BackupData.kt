@@ -65,9 +65,9 @@ data class BackupSettings(
     val folderColumns: Int,
     /** 並び順 (LATEST / RECENT) */
     val sortMode: String,
-    /** 画像グリッドの縦向き列数 (2〜6) */
+    /** 画像グリッドの縦向き列数 (1〜8) */
     val imageColumnsPortrait: Int,
-    /** 画像グリッドの横向き列数 (2〜6) */
+    /** 画像グリッドの横向き列数 (1〜8) */
     val imageColumnsLandscape: Int,
     /** 前回の続きカードを表示するか */
     val showResumeCard: Boolean,

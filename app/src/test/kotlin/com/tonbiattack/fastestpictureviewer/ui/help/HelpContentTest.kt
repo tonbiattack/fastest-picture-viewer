@@ -113,11 +113,11 @@ class HelpContentTest {
 
     @Test
     fun `列数の範囲が実装と一致する`() {
-        // フォルダ一覧は 1〜4 列、画像一覧は 2〜6 列
+        // フォルダ一覧・画像一覧とも 1〜8 列 (Issue #163)
         val section = HelpContent.SECTIONS.first { it.title.contains("表示設定") }
 
-        assertTrue("フォルダ一覧の列数が書かれていない", section.body.contains("1〜4"))
-        assertTrue("画像一覧の列数が書かれていない", section.body.contains("2〜6"))
+        assertTrue("フォルダ一覧の列数が書かれていない", section.body.contains("1〜8"))
+        assertTrue("ピンチ操作の説明が無い", section.body.contains("ピンチ"))
     }
 
     @Test

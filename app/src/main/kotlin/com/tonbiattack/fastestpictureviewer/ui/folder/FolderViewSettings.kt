@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 interface FolderViewSettings {
 
-    /** 現在の列数 (1〜4) */
+    /** 現在の列数 (1〜8) */
     val columnCount: StateFlow<Int>
 
     /** 現在の並び順 */
@@ -94,7 +94,7 @@ class SharedPreferencesFolderViewSettings(context: Context) : FolderViewSettings
     companion object {
         const val DEFAULT_COLUMN_COUNT = 2
         const val MIN_COLUMN_COUNT = 1
-        const val MAX_COLUMN_COUNT = 4
+        const val MAX_COLUMN_COUNT = 8
 
         /** 既存ユーザーの見た目を変えないよう、既定は表示する */
         const val DEFAULT_SHOW_RESUME_CARD = true
