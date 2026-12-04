@@ -61,7 +61,7 @@ data class ImageGridUiState(
     val initialOffset: Int = 0,
     /** フォルダ別スクロール位置の読み込みが完了したか */
     val isScrollRestored: Boolean = false,
-    /** 画像グリッドの列数 (2〜6) */
+    /** 画像グリッドの列数 (1〜8) */
     val columnCount: Int = 3,
     /** 縦向き用に保存されている列数 (Issue #44) */
     val portraitColumnCount: Int = 3,
@@ -123,7 +123,7 @@ private data class ColumnSettings(
  * - Room の Flow を直接購読し、同期開始時に一覧を空にしない (Issue #3)
  * - 画像お気に入りの星を一覧から直接切り替えられる (Issue #27)
  * - フォルダ別のスクロール位置を Room に保存し、再入場・再起動後も復元する (Issue #21)
- * - 列数 (2〜6) をフォルダ一覧とは独立して永続化する (Issue #34)
+ * - 列数 (1〜8) をフォルダ一覧とは独立して永続化する (Issue #34 / Issue #163)
  * - 詳細画面で最後に見ていた画像 ID を受け取り、戻り先の位置を解決する (Issue #35)
  * - お気に入りフィルタ・ファイル名検索を読み込み済みリストに対して行う (Issue #39)
  */

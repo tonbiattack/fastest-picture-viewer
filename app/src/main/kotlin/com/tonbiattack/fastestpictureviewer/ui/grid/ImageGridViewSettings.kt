@@ -16,7 +16,7 @@ import org.json.JSONObject
  */
 interface ImageGridViewSettings {
 
-    /** 現在の向きで適用中の列数 (2〜6) */
+    /** 現在の向きで適用中の列数 (1〜8) */
     val columnCount: StateFlow<Int>
 
     /** 縦向き用として保存されている列数 */
@@ -225,8 +225,8 @@ class SharedPreferencesImageGridViewSettings(context: Context) : ImageGridViewSe
 
     companion object {
         const val DEFAULT_COLUMN_COUNT = 3
-        const val MIN_COLUMN_COUNT = 2
-        const val MAX_COLUMN_COUNT = 6
+        const val MIN_COLUMN_COUNT = 1
+        const val MAX_COLUMN_COUNT = 8
 
         private const val PREFS_NAME = "image_grid_view_settings"
         private const val KEY_PORTRAIT_COLUMN_COUNT = "column_count_portrait"

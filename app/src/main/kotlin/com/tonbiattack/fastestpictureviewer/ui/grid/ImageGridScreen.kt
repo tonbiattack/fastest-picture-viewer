@@ -86,7 +86,7 @@ import android.content.res.Configuration
  * 大量画像に耐えるよう LazyVerticalGrid で遅延描画し、表示中セルのコールバックで
  * スクロール基準位置を SavedStateHandle に書き込む (Issue #4)。
  *
- * 列数はフォルダ一覧とは独立して 2〜6 列から選択できる (Issue #34)。
+ * 列数はフォルダ一覧とは独立して 1〜8 列から選択できる (Issue #34 / Issue #163)。
  * 詳細画面から戻った際は最後に見ていた画像 ID を基準に位置を復元する (Issue #35)。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -364,11 +364,13 @@ fun ImageGridScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                // 2本指のピンチで一時的に列数を変える (Issue #45)。
-                                // グリッドの外側で検出し、列数の変化で再構成されても途切れないようにする
+                                // 2本指のピンチで列数を変える (Issue #45 / Issue #163)。
+                                // グリッドの外側で検出し、列数の変化で再構成されても途切れないようにする。
+                                // ピンチ中はプレビューだけを更新し、指を離した時点で保存する
                                 .pinchToColumns(
                                     baseColumns = state.columnCount,
-                                    onPreviewChange = { columns -> pinchColumns = columns }
+                                    onPreviewChange = { columns -> pinchColumns = columns },
+                                    onCommit = viewModel::setColumnCount
                                 )
                         ) {
                             LazyVerticalGrid(
@@ -604,7 +606,7 @@ private fun ImageGridDisplaySettingsDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (count in 2..4) {
+                    for (count in 1..4) {
                         ColumnCountChip(
                             count = count,
                             selected = columnCount == count,
@@ -614,7 +616,7 @@ private fun ImageGridDisplaySettingsDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (count in 5..6) {
+                    for (count in 5..8) {
                         ColumnCountChip(
                             count = count,
                             selected = columnCount == count,
@@ -624,7 +626,7 @@ private fun ImageGridDisplaySettingsDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "2〜6列から選択できます。フォルダ一覧の列数設定とは別に、" +
+                    "1〜8列から選択できます。フォルダ一覧の列数設定とは別に、" +
                         "縦向き・横向きそれぞれで保存されます。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -637,7 +639,8 @@ private fun ImageGridDisplaySettingsDialog(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "写真一覧では2本指のピンチでも一時的に列数を変えられます (指を離すと元に戻ります)。",
+                    "写真一覧では2本指のピンチでも列数を変えられます " +
+                        "(指を離すとその列数が保存されます)。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
