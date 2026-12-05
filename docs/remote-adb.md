@@ -20,12 +20,12 @@
 Tailscale は WireGuard ベースで、端末同士が同じ仮想ネットワークに入るだけで、ポート開放は不要です。
 
 ```
-[大阪のノート/スマホ]  …（操作しない）
+[実家のノート/スマホ]  …（操作しない）
         │
         │ インターネット
         │
-[自宅デスクトップ PC] ──Tailscale──┬── adb connect ──> [OPPO Reno13 A]  (oppo-reno13-a:5555)
-  (DSH / adb クライアント)          └── adb connect ──> [Redmi Pad SE 8] (redmi-pad-se-8:5555)
+[自宅デスクトップ PC] ──Tailscale──┬── adb connect ──> [OPPO Reno13 A]  (android-a:5555)
+  (DSH / adb クライアント)          └── adb connect ──> [Redmi Pad SE 8] (android-b:5555)
 ```
 
 IP アドレスを覚える必要はありません。**MagicDNS** を有効にしてあれば、ホスト名でそのまま接続できます。
@@ -69,8 +69,8 @@ adb -s <serial> tcpip 5555
 MagicDNS が有効なら、ホスト名でそのまま接続できます。
 
 ```powershell
-adb connect oppo-reno13-a:5555
-adb -s oppo-reno13-a:5555 get-state   # device が返れば成功
+adb connect android-a:5555
+adb -s android-a:5555 get-state   # device が返れば成功
 ```
 
 接続の成否は `adb connect` の出力ではなく **`adb get-state`** で判定します。
@@ -84,10 +84,19 @@ powershell -File scripts\connect-remote-adb.ps1 -Status     # 一覧だけ
 powershell -File scripts\connect-remote-adb.ps1 -Disconnect # 切断
 ```
 
-- 対象端末はスクリプト内の `$DeviceNames`（MagicDNS のホスト名）で指定します。追加したい端末はここに足します
+- 対象端末は `-Devices` か環境変数 `REMOTE_ADB_DEVICES` で渡します。どちらもカンマ区切りの 1 引数です
+
+  ```powershell
+  powershell -File scripts\connect-remote-adb.ps1 -Devices 'android-a,android-b'
+  # 毎回指定するのが面倒なら、ユーザー環境変数に入れておく
+  [Environment]::SetEnvironmentVariable('REMOTE_ADB_DEVICES', 'android-a,android-b', 'User')
+  ```
+
+- 端末名を指定しない場合は、スクリプト内の例（`android-a` / `android-b`）が使われます。そのままでは繋がらないので、自分のホスト名を指定してください
+- 端末名は環境ごとに違うため、リポジトリには実名を書きません。ホスト名は MagicDNS の先頭ラベルです
 - MagicDNS が前提です。名前解決できない環境では、ホスト名の代わりに IP を直接指定してください
 - 1 台が失敗しても全体を止めないよう、`$ErrorActionPreference` は `Continue` にしています
-- リポジトリには IP アドレスを書かない方針です（公開リポジトリのため）
+- リポジトリには IP アドレスと端末名を書かない方針です（公開リポジトリのため）
 
 ## 3. 運用手順
 
@@ -206,10 +215,10 @@ adb -s <host>:<port> get-state
 
 | 役割 | ホスト名（Tailscale） | 備考 |
 | --- | --- | --- |
-| 操作する側 | `delltower` | Windows。DSH と adb が動く |
-| 操作される側 | `oppo-reno13-a` | Android 16 / ColorOS。adb TCP 5555 有効 |
-| 操作される側 | `redmi-pad-se-8` | Android / HyperOS。adb TCP 5555 有効 |
-| 中継（任意） | `desktop-ilqvmvd` | ノート PC（Windows 11 Home）。SSH で adb をトンネルする（第 9 章） |
+| 操作する側 | `pc-desktop` | Windows。DSH と adb が動く |
+| 操作される側 | `android-a` | Android 16 / ColorOS。adb TCP 5555 有効 |
+| 操作される側 | `android-b` | Android / HyperOS。adb TCP 5555 有効 |
+| 中継（任意） | `pc-laptop` | ノート PC（Windows 11 Home）。SSH で adb をトンネルする（第 9 章） |
 
 ## 7. 未対応・今後の検討
 
@@ -232,19 +241,19 @@ adb -s <host>:<port> get-state
 
 
 
-## 8. 大阪滞在（最大 1 週間）の運用モデル
+## 8. 実家滞在（最大 1 週間）の運用モデル
 
 2026-12-05 に前提を整理して決めた、直近の旅行向けの運用です。
 
-- DSH は川崎のデスクトップ PC でのみ動かす（ノート PC へは移さない）
-- OPPO（パックのタスクを回す端末）は大阪へ持って行く
-- ノート PC も一緒に大阪へ持って行く
-- Redmi Pad は川崎のデスクトップに USB で挿したまま
+- DSH は自宅のデスクトップ PC でのみ動かす（ノート PC へは移さない）
+- OPPO（パックのタスクを回す端末）は実家へ持って行く
+- ノート PC も一緒に実家へ持って行く
+- Redmi Pad は自宅のデスクトップに USB で挿したまま
 
 ### 8.1 結論: 常設のゲートウェイは要らない
 
 滞在が最大 1 週間で、OPPO とノート PC が一緒に移動するなら、実家に何かを据え置く必要はありません。
-今の構成（端末の Tailscale ＋ `adb tcpip 5555`）で、大阪の Wi-Fi からもモバイル回線からも届きます。
+今の構成（端末の Tailscale ＋ `adb tcpip 5555`）で、実家の Wi-Fi からもモバイル回線からも届きます。
 足りないのは「端末が再起動したときの復旧」だけで、それは持参するノート PC の USB で対応できます。
 
 ### 8.2 出発前チェックリスト
@@ -254,9 +263,9 @@ adb -s <host>:<port> get-state
 3. Tailscale を電池の最適化の対象から外す
 4. モバイル回線で一度 `adb connect <名前>:5555` を通しておく（Wi-Fi だけで通るとは限らない）
 5. ノート PC にも adb を入れ、OPPO の USB デバッグを承認させておく（復旧用）
-6. 川崎のデスクトップで `scripts/connect-remote-adb.ps1 -Status` を実行し、両方の端末が見えることを確認する
+6. 自宅のデスクトップで `scripts/connect-remote-adb.ps1 -Status` を実行し、両方の端末が見えることを確認する
 
-### 8.3 大阪での復旧フロー
+### 8.3 実家での復旧フロー
 
 `adb connect` が通らなくなったら、持参したノート PC で復旧します。
 
@@ -285,7 +294,7 @@ adb -s <端末の名前>:5555 get-state
 - 端末が頻繁に再起動する（電池切れ、OS 更新）
 - 滞在中に USB を挿せる人がいない
 
-据え置きにする場合、川崎の DSH は `ADB_SERVER_SOCKET=tcp:<ノート PC の名前>:5037` で接続します。
+据え置きにする場合、自宅の DSH は `ADB_SERVER_SOCKET=tcp:<ノート PC の名前>:5037` で接続します。
 5037 番には認証が無いため、Tailscale の Grants で送信元を自分の PC だけに絞り、Windows ファイアウォールでも Tailscale 以外を塞いでください。
 より安全にするなら、5037 は公開せず `ssh -L 5037:localhost:5037` のトンネル経由にします。
 
@@ -296,15 +305,15 @@ adb -s <端末の名前>:5555 get-state
 | 今の構成（端末に Tailscale ＋ `tcpip`） | なし（USB で復旧） | 低 | 滞在中に USB を挿せる人がいる |
 | ノート PC を据え置き ＋ adb サーバー公開 | あり | 中 | ノート PC を置いていける |
 | 小型 PC（N100 など）を据え置き | あり | 中 | 1.5〜3 万円の出費と初期設定 |
-| 端末を川崎に残す（USB 直結） | あり | 最低 | 端末を家に置ける |
+| 端末を自宅に残す（USB 直結） | あり | 最低 | 端末を家に置ける |
 
 ## 9. ノート PC を中継して端末を操作する（SSH と adb トンネル）
 
-2026-12-05 に、ノート PC（Windows 11 Home、`desktop-ilqvmvd`）へ SSH を立て、その adb サーバーを川崎のデスクトップから使えるようにしました。実測した内容だけを書きます。
+2026-12-05 に、ノート PC（Windows 11 Home、`pc-laptop`）へ SSH を立て、その adb サーバーを自宅のデスクトップから使えるようにしました。実測した内容だけを書きます。
 
 ### 9.1 何がうれしいか
 
-- ノート PC に USB で挿した端末を、自宅のデスクトップから操作できる（大阪に持って行ったノート PC に端末を挿す運用がこれに当たります）
+- ノート PC に USB で挿した端末を、自宅のデスクトップから操作できる（実家に持って行ったノート PC に端末を挿す運用がこれに当たります）
 - adb の 5037 番をネットワークに公開しなくて済む。SSH のポート転送の中で閉じるため、認証の無い adb サーバーが外から見えません
 
 ### 9.2 ノート PC 側の準備（Windows 11 Home で実測）
@@ -339,7 +348,7 @@ Start-Service sshd
 ```powershell
 # クライアント（このデスクトップ）
 $PSNativeCommandArgumentPassing = 'Standard'
-ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\id_ed25519" -N '' -C 'dsh@delltower'
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\id_ed25519" -N '' -C 'dsh@pc-desktop'
 Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub"
 ```
 
@@ -361,7 +370,7 @@ ssh-keygen -p -f "$env:USERPROFILE\.ssh\id_ed25519" -P '""' -N ''
 `administrators_authorized_keys` は ACL が重要です。継承を切り、`Administrators` と `SYSTEM` だけに許可します。
 
 ```powershell
-$pub = 'ssh-ed25519 AAAA... dsh@delltower'
+$pub = 'ssh-ed25519 AAAA... dsh@pc-desktop'
 $adminKey = "$env:ProgramData\ssh\administrators_authorized_keys"
 Add-Content -Path $adminKey -Value $pub -Encoding ascii
 icacls $adminKey /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F'
@@ -392,8 +401,8 @@ Remove-NetFirewallRule -DisplayName '不要なほうの表示名'
 
 ```
 Host laptop
-    HostName desktop-ilqvmvd
-    User teni2
+    HostName pc-laptop
+    User <user>
     IdentityFile ~/.ssh/id_ed25519
     StrictHostKeyChecking accept-new
 ```

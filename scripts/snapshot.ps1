@@ -5,8 +5,8 @@
 # アンインストール・pm clear・データ削除は行わない。
 #
 # 使い方:
-#   powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65
-#   powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65 -Label before-111
+#   powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial>
+#   powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -Label before-111
 #   powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Help
 #
 # 端末が複数接続されている場合は -Serial を必ず指定する（device.ps1 と同じ挙動）。
