@@ -79,12 +79,14 @@ adb -s oppo-reno13-a:5555 get-state   # device が返れば成功
 スクリプトを使えば、複数台をまとめて接続できます。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1          # 接続
-powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1 -Status  # 一覧だけ
+powershell -File scripts\connect-remote-adb.ps1             # 接続
+powershell -File scripts\connect-remote-adb.ps1 -Status     # 一覧だけ
+powershell -File scripts\connect-remote-adb.ps1 -Disconnect # 切断
 ```
 
 - 対象端末はスクリプト内の `$DeviceNames`（MagicDNS のホスト名）で指定します。追加したい端末はここに足します
-- `tailscale status --json` からホスト名 → IP を引くので、**名前解決ができない環境でも IP でフォールバック**します
+- MagicDNS が前提です。名前解決できない環境では、ホスト名の代わりに IP を直接指定してください
+- 1 台が失敗しても全体を止めないよう、`$ErrorActionPreference` は `Continue` にしています
 - リポジトリには IP アドレスを書かない方針です（公開リポジトリのため）
 
 ## 3. 運用手順
@@ -93,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1 -Status 
 
 ```powershell
 # 1. 遠隔 adb を繋ぐ
-powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1
+powershell -File scripts\connect-remote-adb.ps1
 
 # 2. 端末がロックされていないか確認する（これが最重要）
 adb -s <host>:5555 shell dumpsys window | Select-String -Pattern 'isKeyguardShowing|mAwake|mScreenOn'
@@ -128,16 +130,17 @@ Remove-Item .tmp-shots -Recurse -Force
 
 - 端末の個人データ・写真は消さない、アプリはアンインストールしない
 - Device Warden でリースを取った場合は必ず release する
+- `adb disconnect` は接続を切るだけで、端末側の 5555 番の待ち受けは続きます。止めるには端末を再起動するか、USB 接続で `adb usb` を実行してください
 
 ## 4. つまずいたこと（と対処）
 
 | 症状 | 原因 | 対処 |
 | --- | --- | --- |
 | `adb install` が `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user` | MIUI/HyperOS の独自承認。端末画面に一瞬だけ確認ダイアログが出て、adb は待たずにタイムアウトする（手元では検証を無効化する設定でも解決しなかった） | **Play Store から入れる**（タブレットはこれで解決） |
-| `.ps1` が `Unexpected token '}'` で構文エラー | PowerShell 5.1 は BOM 無し UTF-8 をシステムの ANSI コードページ（日本語環境では cp932）として読む。日本語コメントで壊れる | **UTF-8 BOM 付きで保存**する（本リポジトリの `scripts/*.ps1` の前提） |
+| `.ps1` が `Unexpected token '}'` で構文エラー | PowerShell 5.1 は BOM 無し UTF-8 をシステムの ANSI コードページ（日本語環境では cp932）として読む。日本語コメントや全角記号の一部が壊れて構文エラーになることがある（必ず失敗するわけではない） | **UTF-8 BOM 付きで保存**する（本リポジトリの `scripts/*.ps1` の前提） |
 | `adb connect` しても `offline` のまま | 原因は1つではない。端末側の Tailscale 切断／VPN 許可の取り消し／adb サーバーの不調など | `tailscale status` で端末が online か確認 → `adb kill-server` → `adb start-server` → 再接続 |
 | 接続はできるがタップが効かない | 画面ロック中（`isKeyguardShowing=true`）など | ロック解除を待つ。遠隔からは解除しない |
-| 突然つながらなくなった | 端末の再起動で `tcpip` が解除された | USB 接続で `adb tcpip 5555` を再実行、または端末の「無線デバッグ」を有効化 |
+| 突然つながらなくなった | 端末の再起動で `tcpip` が解除された可能性が高い | USB 接続で `adb tcpip 5555` を再実行、または端末の「無線デバッグ」を有効化 |
 | `adb devices` に何も出ない | adb サーバの問題 | `adb kill-server` → `adb start-server` → 再接続 |
 
 ## 5. セキュリティと制約
@@ -146,7 +149,7 @@ Remove-Item .tmp-shots -Recurse -Force
   また待ち受けているポートには同じネットワークの他ホストからも到達し得るため、公共 Wi-Fi では有効にしないでください。
   使わないときは端末を再起動するか `adb usb` で戻します
 - Tailscale は既定でテールネット内の通信を広く許可します。管理コンソールの **ACL / Grants** で、
-  操作元 PC から対象端末の TCP 5555 番ポートだけを許可するよう絞り込むのが望ましいです
+  操作元 PC から対象端末の TCP 5555 番ポートだけを許可するよう絞り込むのが望ましいです。ただしこれはテールネット内の制御で、同じ LAN から端末の 5555 番に届く経路は制限できません
 - **画面ロックは維持する運用**にしています（オーナーの判断）。遠隔から PIN を入力する仕組みは作りません
 - デスクトップ PC がスリープ・シャットダウンすると遠隔操作は止まります。旅行中は電源とスリープ設定を確認してください
 - リポジトリには Tailscale の IP・アカウント・認証情報を書かない
@@ -164,3 +167,5 @@ Remove-Item .tmp-shots -Recurse -Force
 - 端末再起動後の自動復旧（USB なしで `tcpip` を戻す方法が無い）。Android 11 以降の「無線デバッグ」を使うと改善できる可能性あり
 - デスクトップ PC のスリープ無効化（遠隔実行中の電源断対策）
 - ロック画面の自動解除は**行わない**（セキュリティ上の判断）
+
+
