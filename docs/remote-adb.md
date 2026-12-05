@@ -132,6 +132,31 @@ Remove-Item .tmp-shots -Recurse -Force
 - Device Warden でリースを取った場合は必ず release する
 - `adb disconnect` は接続を切るだけで、端末側の 5555 番の待ち受けは続きます。止めるには端末を再起動するか、USB 接続で `adb usb` を実行してください
 
+### 3.4 無線デバッグ（TLS）を使う場合
+
+2026-12-05 に OPPO（Android 16 / ColorOS 16）で実際に確認した手順です。`adb tcpip` より通信が TLS で保護されます。
+
+```powershell
+# 有効化（開発者向けオプションの「ワイヤレス デバッグ」をオンにしても同じ）
+adb -s <serial> shell settings put global adb_wifi_enabled 1
+
+# 待ち受けポートを mDNS から探す（ポートは毎回変わる）
+adb mdns services
+# adb-<serial>-xxxx  _adb-tls-connect._tcp  192.168.1.10:40977
+
+# ポートを指定して接続（MagicDNS のホスト名でも可）
+adb connect <host>:<port>
+adb -s <host>:<port> get-state
+```
+
+- ポートは固定ではなく、無線デバッグを切り替えるたびに変わります（実測では 40977 → 42883）
+- USB で承認済みの鍵があったためか、ペアリング コードを入力せずに接続できました。常に成り立つ保証はないので、必要なら `adb pair` を使います
+- `adb disconnect` しても待ち受けは残ります。`adb tcpip` と同じ挙動です
+- 従来の `adb tcpip 5555` と併存できます
+- 待ち受けは全インターフェースなので、LAN からも到達し得ます（Grants では塞げません）
+- 再起動後に自動で復旧するかは未確認です
+- 使い終わったら `settings put global adb_wifi_enabled 0` で待ち受けを止めます
+
 ## 4. つまずいたこと（と対処）
 
 | 症状 | 原因 | 対処 |
@@ -177,7 +202,7 @@ Remove-Item .tmp-shots -Recurse -Force
 
 ## 7. 未対応・今後の検討
 
-- 端末再起動後の自動復旧（USB なしで `tcpip` を戻す方法が無い）。Android 11 以降の「無線デバッグ」（TLS）へ移行すると、暗号化と再起動後の扱いが改善できる可能性あり
+- 端末再起動後の自動復旧（USB なしで `tcpip` を戻す方法が無い）。Android 11 以降の「無線デバッグ」（TLS）は 3.4 のとおり動作を確認済みですが、再起動後の自動復旧は未確認です
 - デスクトップ PC のスリープ無効化（遠隔実行中の電源断対策）
 - ロック画面の自動解除は**行わない**（セキュリティ上の判断）
 
