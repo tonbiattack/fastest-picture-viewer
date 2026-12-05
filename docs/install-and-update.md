@@ -108,7 +108,7 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 
 ```powershell
 # 端末が複数接続されている場合は -Serial を必ず指定する
-powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65 -Label before-111
+powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -Label before-111
 ```
 
 退避先は `captures\backup\<timestamp>[-Label]\`（`captures/` は `.gitignore` 済み）。
@@ -139,7 +139,7 @@ powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65 -
 実行の最後に「退避した項目 / 取得できなかった項目」が必須・任意の別で一覧表示され、
 同じ内容が `summary.txt` と `snapshot.json` に残る。
 
-### 実機（OPPO Reno13 A / serial 6ad7aa65）での確認結果（2026-11-16）
+### 実機（OPPO Reno13 A）での確認結果（2026-11-16）
 
 | 項目 | 結果 |
 | --- | --- |

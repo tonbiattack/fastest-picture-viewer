@@ -123,10 +123,10 @@ Robolectric はテスト実行時に `android-all-instrumented` を Maven Centra
 
 ```powershell
 # 端末が複数接続されている場合は -Serial を必ず指定する
-powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65
+powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial>
 
 # 退避先フォルダ名に識別子を付ける
-powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial 6ad7aa65 -Label before-111
+powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -Label before-111
 
 # 使い方を表示する（端末には触れない）
 powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Help

@@ -17,17 +17,27 @@
 param(
   [switch]$Status,
   [switch]$Disconnect,
-  [int]$Port = 5555
+  [int]$Port = 5555,
+  [string]$Devices
 )
 
 # adb はエラーを標準エラーに出す。Stop のままだと1台の失敗で処理全体が止まる
 $ErrorActionPreference = 'Continue'
 
-# Tailscale のホスト名（MagicDNS の先頭ラベル）を並べる
-$DeviceNames = @(
-  'oppo-reno13-a',
-  'redmi-pad-se-8'
-)
+# 接続先の Tailscale ホスト名（MagicDNS の先頭ラベル）
+#
+# 端末名は環境ごとに違うため、リポジトリには実名を書かない。
+# 次のいずれかで指定する（上から優先）。
+#   1. -Devices 'device-a,device-b'（カンマ区切りの 1 引数。-File からも渡せる）
+#   2. 環境変数 REMOTE_ADB_DEVICES='device-a,device-b'（ユーザー環境変数に入れておくと楽）
+#   3. 何も指定しなければ下の例（そのままでは繋がらない）
+$DeviceNames = if ($Devices) {
+  $Devices -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+} elseif ($env:REMOTE_ADB_DEVICES) {
+  $env:REMOTE_ADB_DEVICES -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+} else {
+  @('android-a', 'android-b')
+}
 
 # tailscale コマンド（PATH に無い環境向けに既定の場所も見る）
 $tailscale = 'C:\Program Files\Tailscale\tailscale.exe'
