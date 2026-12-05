@@ -209,6 +209,7 @@ adb -s <host>:<port> get-state
 | 操作する側 | `delltower` | Windows。DSH と adb が動く |
 | 操作される側 | `oppo-reno13-a` | Android 16 / ColorOS。adb TCP 5555 有効 |
 | 操作される側 | `redmi-pad-se-8` | Android / HyperOS。adb TCP 5555 有効 |
+| 中継（任意） | `desktop-ilqvmvd` | ノート PC（Windows 11 Home）。SSH で adb をトンネルする（第 9 章） |
 
 ## 7. 未対応・今後の検討
 
@@ -296,5 +297,144 @@ adb -s <端末の名前>:5555 get-state
 | ノート PC を据え置き ＋ adb サーバー公開 | あり | 中 | ノート PC を置いていける |
 | 小型 PC（N100 など）を据え置き | あり | 中 | 1.5〜3 万円の出費と初期設定 |
 | 端末を川崎に残す（USB 直結） | あり | 最低 | 端末を家に置ける |
+
+## 9. ノート PC を中継して端末を操作する（SSH と adb トンネル）
+
+2026-12-05 に、ノート PC（Windows 11 Home、`desktop-ilqvmvd`）へ SSH を立て、その adb サーバーを川崎のデスクトップから使えるようにしました。実測した内容だけを書きます。
+
+### 9.1 何がうれしいか
+
+- ノート PC に USB で挿した端末を、自宅のデスクトップから操作できる（大阪に持って行ったノート PC に端末を挿す運用がこれに当たります）
+- adb の 5037 番をネットワークに公開しなくて済む。SSH のポート転送の中で閉じるため、認証の無い adb サーバーが外から見えません
+
+### 9.2 ノート PC 側の準備（Windows 11 Home で実測）
+
+`Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` は、管理者で実行しても `Operation [Running]...` のまま進まなくなることがありました（Windows Update 側の処理に引っかかるためと考えられます）。中断すると機能が `Staged` の中途半端な状態で残ります。
+
+```powershell
+# 中断で残った中途半端な状態を消す
+$c = Get-WindowsCapability -Online -Name OpenSSH.Server*
+$c | Select-Object Name, State
+if ($c.State -ne 'Installed') { Remove-WindowsCapability -Online -Name $c.Name }
+```
+
+代わりに、GitHub の Win32-OpenSSH を入れると Windows Update に依存せずに済みます。
+
+```powershell
+$zip = "$env:TEMP\OpenSSH-Win64.zip"
+Invoke-WebRequest -Uri https://github.com/PowerShell/Win32-OpenSSH/releases/latest/download/OpenSSH-Win64.zip -OutFile $zip
+Expand-Archive $zip -DestinationPath "$env:ProgramFiles" -Force
+Get-ChildItem "$env:ProgramFiles\OpenSSH-Win64\*.ps1" | Unblock-File
+& "$env:ProgramFiles\OpenSSH-Win64\install-sshd.ps1"
+Set-Service sshd -StartupType Automatic
+Start-Service sshd
+```
+
+実測では `sshd.exe` は `C:\Program Files\OpenSSH-Win64\sshd.exe`、バージョンは 10.4 でした。`Get-Process sshd | Select-Object Path` で、どちらのビルドが動いているかを確認できます。
+
+### 9.3 鍵認証
+
+クライアント側で鍵を作り、公開鍵をノート PC に登録します。
+
+```powershell
+# クライアント（このデスクトップ）
+$PSNativeCommandArgumentPassing = 'Standard'
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\id_ed25519" -N '' -C 'dsh@delltower'
+Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub"
+```
+
+**`-N '""'` と書くと失敗します。** PowerShell が引用符 2 文字をそのままパスフレーズとして渡すため、鍵が暗号化され、`BatchMode` では `Permission denied (publickey)` になります（2026-12-05 に実際に踏みました）。`$PSNativeCommandArgumentPassing = 'Standard'` を設定して `-N ''` を渡すか、`cmd /c` 経由で実行してください。
+
+作ってしまったあとも、公開鍵を変えずにパスフレーズだけ解除できます。登録し直しは不要です。
+
+```powershell
+ssh-keygen -p -f "$env:USERPROFILE\.ssh\id_ed25519" -P '""' -N ''
+```
+
+サーバー側は、接続するアカウントが管理者グループに入っているかで参照先が変わります。
+
+| アカウント | 参照されるファイル |
+| --- | --- |
+| 管理者グループに所属 | `C:\ProgramData\ssh\administrators_authorized_keys` |
+| 一般ユーザー | `%USERPROFILE%\.ssh\authorized_keys` |
+
+`administrators_authorized_keys` は ACL が重要です。継承を切り、`Administrators` と `SYSTEM` だけに許可します。
+
+```powershell
+$pub = 'ssh-ed25519 AAAA... dsh@delltower'
+$adminKey = "$env:ProgramData\ssh\administrators_authorized_keys"
+Add-Content -Path $adminKey -Value $pub -Encoding ascii
+icacls $adminKey /inheritance:r /grant 'Administrators:F' /grant 'SYSTEM:F'
+```
+
+### 9.4 ファイアウォールは Tailscale の範囲だけに許可する
+
+```powershell
+New-NetFirewallRule -DisplayName 'OpenSSH (Tailscale only)' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 22 -RemoteAddress 100.64.0.0/10 -Profile Any
+```
+
+**表示名を変えて 2 回実行すると、同じ内容の規則が 2 本できます**（2026-12-05 に実際に 2 本できました）。どちらが効いているか分からなくなるので、1 本だけ残して削除します。
+
+```powershell
+Get-NetFirewallRule -DisplayName '*OpenSSH*' | Select-Object DisplayName, Enabled, Action, Profile
+Remove-NetFirewallRule -DisplayName '不要なほうの表示名'
+```
+
+### 9.5 接続する
+
+`tailscale` は PATH に入っていないことがあります（実測: このデスクトップではフルパス指定が必要でした）。
+
+```powershell
+& "$env:ProgramFiles\Tailscale\tailscale.exe" status
+```
+
+クライアント側の `%USERPROFILE%\.ssh\config` に書いておくと短く叩けます。
+
+```
+Host laptop
+    HostName desktop-ilqvmvd
+    User teni2
+    IdentityFile ~/.ssh/id_ed25519
+    StrictHostKeyChecking accept-new
+```
+
+```
+ssh laptop
+```
+
+接続できないときは、次の順で切り分けます。
+
+1. `tailscale status` でノードが `offline` になっていないか
+2. `Test-NetConnection <相手の名前> -Port 22` で 22 番に届くか（拒否なら sshd が起動していない、またはファイアウォール）
+3. 接続先のホスト名が合っているか（同じテールネットに別の Windows マシンがいると、取り違える）
+
+### 9.6 adb を SSH トンネルで使う
+
+`adb start-server` を SSH 越しに起動しても、セッションが終わると adb サーバーが残りません（実測で 5037 番の LISTEN が消えました）。`adb nodaemon server` を SSH セッションの中で動かすと、トンネルと寿命が一致します。
+
+```powershell
+# このデスクトップ側。5037 は自分の adb が使っているので別ポートにする
+ssh -L 15037:127.0.0.1:5037 laptop "adb nodaemon server"
+
+# 別のターミナル
+$env:ADB_SERVER_SOCKET = 'tcp:127.0.0.1:15037'
+adb devices
+```
+
+ノート PC 側に adb が入っていない場合は、winget で入ります（実測: 37.0.3、`adb` のコマンドライン エイリアスも作られます）。
+
+```powershell
+winget install --id Google.PlatformTools -e --accept-package-agreements --accept-source-agreements
+```
+
+### 9.7 つまずいたこと
+
+| 症状 | 原因 | 対処 |
+| --- | --- | --- |
+| `Add-WindowsCapability` が `Operation Running` のまま止まる | Windows Update 側の処理待ち | 中断し、Win32-OpenSSH を zip から入れる |
+| `Permission denied (publickey)` で鍵が通らない | `-N '""'` で鍵が暗号化されていた | `ssh-keygen -p` でパスフレーズを空にする |
+| 22 番が `Connection refused` | 接続先が別マシンだった（テールネットに複数の Windows がある） | `hostname` と `tailscale ip -4` で接続先を確認する |
+| 22 番が `Connection refused` のまま | ファイアウォールの規則が無い、または重複 | `Get-NetFirewallRule` で確認し、1 本に整理する |
+| トンネル経由の `adb devices` が `protocol fault` | リモートの adb サーバーが落ちていた | `adb nodaemon server` を SSH セッション内で動かす |
 
 上から順に「移動が少ない」構成です。短期の旅行なら 1 行目、端末を置いていくなら 3 行目が現実的です。
