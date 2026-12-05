@@ -24,9 +24,11 @@ Tailscale は WireGuard ベースで、端末同士が同じ仮想ネットワ�
         │
         │ インターネット
         │
-[自宅デスクトップ PC] ──Tailscale──┬── adb connect ──> [OPPO Reno13 A]  (100.x.y.z:5555)
-  (DSH / adb クライアント)          └── adb connect ──> [Redmi Pad SE 8] (100.x.y.z:5555)
+[自宅デスクトップ PC] ──Tailscale──┬── adb connect ──> [OPPO Reno13 A]  (oppo-reno13-a:5555)
+  (DSH / adb クライアント)          └── adb connect ──> [Redmi Pad SE 8] (redmi-pad-se-8:5555)
 ```
+
+IP アドレスを覚える必要はありません。**MagicDNS** を有効にしてあれば、ホスト名でそのまま接続できます。
 
 ## 2. 構築手順（実際にやったこと）
 
@@ -54,7 +56,7 @@ winget install --id Tailscale.Tailscale
 
 ### 2.3 adb を TCP モードにする
 
-USB 接続した状態で、端末ごとに 1 回だけ実行します。
+USB 接続した状態で実行します。この設定は端末を再起動すると失われるため、再起動のたびに設定し直します。
 
 ```powershell
 adb -s <serial> tcpip 5555
@@ -64,20 +66,25 @@ adb -s <serial> tcpip 5555
 
 ### 2.4 遠隔から接続する
 
+MagicDNS が有効なら、ホスト名でそのまま接続できます。
+
 ```powershell
-adb connect <Tailscale IP>:5555
-adb -s <Tailscale IP>:5555 shell echo tailscale-adb-ok
+adb connect oppo-reno13-a:5555
+adb -s oppo-reno13-a:5555 get-state   # device が返れば成功
 ```
 
-毎回 IP を調べるのが面倒なので、ホスト名から IP を引いて接続するスクリプトを用意しました。
+接続の成否は `adb connect` の出力ではなく **`adb get-state`** で判定します。
+`adb connect` の出力は `already connected` / `failed to connect` など揺れるためです。
+
+スクリプトを使えば、複数台をまとめて接続できます。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1          # 接続
 powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1 -Status  # 一覧だけ
 ```
 
-- 対象端末はスクリプト内の `$DeviceNames`（Tailscale のホスト名）で指定します。追加したい端末はここに足します
-- `tailscale status` の出力からホスト名 → IP を毎回解決するので、**IP が変わっても追従**します
+- 対象端末はスクリプト内の `$DeviceNames`（MagicDNS のホスト名）で指定します。追加したい端末はここに足します
+- `tailscale status --json` からホスト名 → IP を引くので、**名前解決ができない環境でも IP でフォールバック**します
 - リポジトリには IP アドレスを書かない方針です（公開リポジトリのため）
 
 ## 3. 運用手順
@@ -89,17 +96,17 @@ powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1 -Status 
 powershell -ExecutionPolicy Bypass -File scripts\connect-remote-adb.ps1
 
 # 2. 端末がロックされていないか確認する（これが最重要）
-adb -s <tailscale-ip>:5555 shell dumpsys window | Select-String -Pattern 'isKeyguardShowing|mAwake|mScreenOn'
-adb -s <tailscale-ip>:5555 shell dumpsys power | Select-String -Pattern 'mWakefulness'
+adb -s <host>:5555 shell dumpsys window | Select-String -Pattern 'isKeyguardShowing|mAwake|mScreenOn'
+adb -s <host>:5555 shell dumpsys power | Select-String -Pattern 'mWakefulness'
 
 # 3. アプリを前面に出して状態を確認する
-adb -s <tailscale-ip>:5555 shell monkey -p com.testerscommunity -c android.intent.category.LAUNCHER 1
-adb -s <tailscale-ip>:5555 shell screencap -p /sdcard/s.png
-adb -s <tailscale-ip>:5555 pull /sdcard/s.png .tmp-shots\now.png
+adb -s <host>:5555 shell monkey -p com.testerscommunity -c android.intent.category.LAUNCHER 1
+adb -s <host>:5555 shell screencap -p /sdcard/s.png
+adb -s <host>:5555 pull /sdcard/s.png .tmp-shots\now.png
 ```
 
 - `isKeyguardShowing=false` かつ `mWakefulness=Awake` なら操作できます
-- ロックされている場合は**タップしても無効**です（PIN・指紋は入力できない）。無理に試さず、未実施として報告し、解除を待ちます
+- ロックされている場合は**タップしても無効**です（PIN・指紋の入力を遠隔から行うのは、端末や OS の設計上想定されていません）。無理に試さず、未実施として報告し、解除を待ちます
 - 画面が消えないようにするときは `adb shell svc power stayon usb`（USB 給電中のみ有効。終わったら `svc power stayon false` で戻す）
 
 ### 3.2 座標操作のコツ
@@ -113,9 +120,9 @@ adb -s <tailscale-ip>:5555 pull /sdcard/s.png .tmp-shots\now.png
 ### 3.3 終了時
 
 ```powershell
-adb -s <tailscale-ip>:5555 shell svc power stayon false
-adb -s <tailscale-ip>:5555 shell "rm -f /sdcard/s.png /sdcard/ui.xml"
-adb disconnect <tailscale-ip>:5555
+adb -s <host>:5555 shell svc power stayon false
+adb -s <host>:5555 shell "rm -f /sdcard/s.png /sdcard/ui.xml"
+adb disconnect <host>:5555
 Remove-Item .tmp-shots -Recurse -Force
 ```
 
@@ -126,18 +133,20 @@ Remove-Item .tmp-shots -Recurse -Force
 
 | 症状 | 原因 | 対処 |
 | --- | --- | --- |
-| `adb install` が `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user` | MIUI/HyperOS の独自承認。端末画面に一瞬だけ確認ダイアログが出て、adb は待たずにタイムアウトする | **Play Store から入れる**（タブレットはこれで解決） |
-| `.ps1` が `Unexpected token '}'` で構文エラー | PowerShell 5.1 は BOM 無し UTF-8 を cp932 として読む。日本語コメントで壊れる | **UTF-8 BOM 付きで保存**する（本リポジトリの `scripts/*.ps1` の前提） |
-| `adb connect` しても `offline` のまま | 端末側の Tailscale が切れている／VPN 許可が取り消された | 端末で Tailscale を開いて Connected にする |
-| 接続はできるがタップが効かない | 画面ロック中（`isKeyguardShowing=true`） | ロック解除を待つ。遠隔からは解除しない |
+| `adb install` が `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user` | MIUI/HyperOS の独自承認。端末画面に一瞬だけ確認ダイアログが出て、adb は待たずにタイムアウトする（手元では検証を無効化する設定でも解決しなかった） | **Play Store から入れる**（タブレットはこれで解決） |
+| `.ps1` が `Unexpected token '}'` で構文エラー | PowerShell 5.1 は BOM 無し UTF-8 をシステムの ANSI コードページ（日本語環境では cp932）として読む。日本語コメントで壊れる | **UTF-8 BOM 付きで保存**する（本リポジトリの `scripts/*.ps1` の前提） |
+| `adb connect` しても `offline` のまま | 原因は1つではない。端末側の Tailscale 切断／VPN 許可の取り消し／adb サーバーの不調など | `tailscale status` で端末が online か確認 → `adb kill-server` → `adb start-server` → 再接続 |
+| 接続はできるがタップが効かない | 画面ロック中（`isKeyguardShowing=true`）など | ロック解除を待つ。遠隔からは解除しない |
 | 突然つながらなくなった | 端末の再起動で `tcpip` が解除された | USB 接続で `adb tcpip 5555` を再実行、または端末の「無線デバッグ」を有効化 |
-| `mdns` や `adb devices` に何も出ない | adb サーバの問題 | `adb kill-server` → `adb start-server` → 再接続 |
+| `adb devices` に何も出ない | adb サーバの問題 | `adb kill-server` → `adb start-server` → 再接続 |
 
 ## 5. セキュリティと制約
 
-- adb の `tcpip 5555` は**認証なしで待ち受ける**ため、同一ネットワーク内の他端末から到達可能になります。
-  自宅 LAN は信頼できる前提ですが、公共 Wi-Fi では有効にしないでください。使わないときは端末を再起動するか `adb usb` で戻します
-- Tailscale 側はテールネット内の端末しか到達できません（ACL は既定のまま）
+- adb の TCP モードは、接続時に **RSA 鍵による認証**（端末側での承認）を伴います。ただし**通信自体は暗号化されません**。
+  また待ち受けているポートには同じネットワークの他ホストからも到達し得るため、公共 Wi-Fi では有効にしないでください。
+  使わないときは端末を再起動するか `adb usb` で戻します
+- Tailscale は既定でテールネット内の通信を広く許可します。管理コンソールの **ACL / Grants** で、
+  操作元 PC から対象端末の TCP 5555 番ポートだけを許可するよう絞り込むのが望ましいです
 - **画面ロックは維持する運用**にしています（オーナーの判断）。遠隔から PIN を入力する仕組みは作りません
 - デスクトップ PC がスリープ・シャットダウンすると遠隔操作は止まります。旅行中は電源とスリープ設定を確認してください
 - リポジトリには Tailscale の IP・アカウント・認証情報を書かない
