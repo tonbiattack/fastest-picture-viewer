@@ -14,6 +14,8 @@
 | `snapshot.ps1` | 検証前のスナップショット（端末情報・アプリ情報・shared_prefs など）を退避 |
 | `transfer-to-sd.ps1` | PC のフォルダを SD カードへ転送（zip / 内部経由 / 直接） |
 | `ui.ps1` | 実機の UI 要素検索・タップ・長押し（uiautomator 経由） |
+| `scrcpy-device.ps1` | scrcpy で端末の画面を PC に表示して操作する（USB・Tailscale 両対応） |
+| `connect-remote-adb.ps1` | Tailscale 経由で複数端末に adb 接続する |
 | `benchmark.ps1` | 起動・復帰・フォルダ遷移の性能計測（P50/P95）。詳細は [benchmark.md](benchmark.md) |
 | `viewer-benchmark.ps1` | ビューアのスワイプ応答（ドラッグ開始→ページ描画）の計測。詳細は [benchmark.md](benchmark.md#8-ビューアのスワイプ応答issue-101) |
 | `ui_dump.py` | 取得した UI XML の要素一覧（UTF-8 表示用） |
@@ -45,6 +47,30 @@ adb -s <serial> shell uiautomator dump /sdcard/u.xml
 adb -s <serial> pull /sdcard/u.xml captures\u.xml
 python -X utf8 scripts\ui_find.py captures\u.xml "タグ"
 ```
+
+## 画面のミラーリング（scrcpy-device.ps1）
+
+scrcpy で端末の画面を PC に表示し、マウスとキーボードで操作する。Android 側にアプリを入れる必要はない。
+
+```powershell
+# 初回のみ（scrcpy と adb が入る）
+winget install --exact --id Genymobile.scrcpy
+
+# 既定の端末（Reno7 A）を開く
+powershell -ExecutionPolicy Bypass -File scripts\scrcpy-device.ps1
+
+# Tailscale の IP や MagicDNS 名を指定する
+powershell -ExecutionPolicy Bypass -File scripts\scrcpy-device.ps1 -Device 100.125.7.3
+powershell -ExecutionPolicy Bypass -File scripts\scrcpy-device.ps1 -Device oppo-reno13-a
+
+# 接続中の端末を確認する
+powershell -ExecutionPolicy Bypass -File scripts\scrcpy-device.ps1 -List
+```
+
+- スクリプトは `adb connect` してから `adb get-state` が `device` になるのを待ち、それから scrcpy を起動する
+- USB でつながっている実機はシリアルをそのまま使う（`-Device` にシリアルを渡した場合）
+- `-NoAudio` で音を出さない、`-ScreenOff` で端末の画面を消したまま操作する
+- scrcpy 5 系では `--no-display` が `--no-window` に変わっている。ヘッドレスで録画するときは `scrcpy --no-window --record out.mp4` を使う
 
 ## 実機 UI テスト（instrumented test）
 
