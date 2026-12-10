@@ -11,7 +11,10 @@
     <string name="tags_create_and_apply">Create \"%1$s\" and apply</string>
     <string name="tags_no_match">No matching tags</string>
     <string name="tags_bulk_apply_title">Apply tags to folders</string>
-    <string name="tags_bulk_target">Target: %1$d folders. Existing tags are kept and added to.</string>
+    <plurals name="tags_bulk_target">
+        <item quantity="one">Target: %1$d folder. Existing tags are kept and added to.</item>
+        <item quantity="other">Target: %1$d folders. Existing tags are kept and added to.</item>
+    </plurals>
     <string name="tags_bulk_apply_count">Apply to %1$d</string>
     <string name="tags_filter_title">Filter by tags</string>
     <string name="tags_filter_search_hint">Search tag names</string>

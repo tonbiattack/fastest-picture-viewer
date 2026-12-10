@@ -21,11 +21,18 @@
     <string name="folder_help">Help and guide</string>
     <string name="folder_bulk_tag">Select multiple and apply tags</string>
     <string name="folder_stale_organize_title">Clean up missing image records</string>
-    <string name="folder_stale_organize_message">%1$d images cannot be found.
+    <plurals name="folder_stale_organize_message">
+        <item quantity="one">%1$d image cannot be found.
 
 Only the records of images deleted from this device are removed. Photos themselves are not deleted.
 
-If the SD card is removed, this will not run.</string>
+If the SD card is removed, this will not run.</item>
+        <item quantity="other">%1$d images cannot be found.
+
+Only the records of images deleted from this device are removed. Photos themselves are not deleted.
+
+If the SD card is removed, this will not run.</item>
+    </plurals>
     <string name="folder_stale_organize_action">Clean up</string>
     <string name="folder_stale_result_title">Cleanup result</string>
     <string name="folder_columns_title">Folder list columns</string>
@@ -40,7 +47,10 @@ If the SD card is removed, this will not run.</string>
     <string name="folder_resume_show_label">Show \"Continue where you left off\"</string>
     <string name="folder_resume_show_description">Shows a card for the last viewed folder and image at the top of the list.</string>
     <string name="folder_stale_notice_setting">Show \"Missing images\" notice</string>
-    <string name="folder_stale_notice_count">There are currently %1$d.</string>
+    <plurals name="folder_stale_notice_count">
+        <item quantity="one">There is currently %1$d.</item>
+        <item quantity="other">There are currently %1$d.</item>
+    </plurals>
     <string name="folder_stale_notice_note">Detection and cleanup still work when turned off.</string>
     <string name="folder_resume_clear">Clear \"Continue where you left off\"</string>
     <string name="folder_select_toggle">Toggle selection</string>
@@ -54,8 +64,11 @@ If the SD card is removed, this will not run.</string>
     <string name="folder_favorite_add_short">Add to favorites</string>
     <string name="folder_tag_edit">Edit tags</string>
     <string name="folder_exclude_menu">Exclude this folder</string>
-    <string name="folder_selection_summary">%1$d selected / %2$d in search results</string>
-    <string name="folder_bulk_tag_selected">Apply tags to %1$d selected</string>
+    <string name="folder_selection_summary">Selected: %1$d / in results: %2$d</string>
+    <plurals name="folder_bulk_tag_selected">
+        <item quantity="one">Apply tags to %1$d selected folder</item>
+        <item quantity="other">Apply tags to %1$d selected folders</item>
+    </plurals>
     <string name="folder_bulk_tag_all">Apply to all %1$d search results</string>
     <string name="tags_join_and"> and </string>
     <string name="tags_join_or"> or </string>
@@ -72,7 +85,10 @@ If the SD card is removed, this will not run.</string>
     <string name="folder_backup_reminder_title">Back up your settings</string>
     <string name="folder_backup_reminder_later">Later</string>
     <string name="folder_backup_reminder_export">Export</string>
-    <string name="folder_stale_banner_title">%1$d images are missing</string>
+    <plurals name="folder_stale_banner_title">
+        <item quantity="one">%1$d image is missing</item>
+        <item quantity="other">%1$d images are missing</item>
+    </plurals>
     <string name="folder_stale_banner_message">Records of images deleted from this device remain. Photos themselves are not deleted.</string>
 
     <string name="folder_initial_scan">Scanning images for the first time…</string>

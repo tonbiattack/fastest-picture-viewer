@@ -664,7 +664,13 @@ fun FolderListScreen(
             onDismissRequest = { showCleanupDialog = false },
             title = { Text(stringResource(R.string.folder_stale_organize_title)) },
             text = {
-                Text(stringResource(R.string.folder_stale_organize_message, state.staleImageCount))
+                Text(
+                            pluralStringResource(
+                                R.plurals.folder_stale_organize_message,
+                                state.staleImageCount.toInt(),
+                                state.staleImageCount
+                            )
+                        )
             },
             confirmButton = {
                 TextButton(
@@ -799,7 +805,11 @@ private fun DisplaySettingsDialog(
                         )
                         Text(
                             if (staleImageCount > 0L) {
-                                stringResource(R.string.folder_stale_notice_count, staleImageCount) +
+                                pluralStringResource(
+                                    R.plurals.folder_stale_notice_count,
+                                    staleImageCount.toInt(),
+                                    staleImageCount
+                                ) +
                                     stringResource(R.string.folder_stale_notice_note)
                             } else {
                                 stringResource(R.string.folder_stale_notice_note)
@@ -1113,13 +1123,19 @@ private fun FolderGridCell(
                         Text(
                             text = pluralStringResource(R.plurals.common_image_count, folder.imageCount.toInt(), folder.imageCount.toInt()),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // 英語は「12 photos」のように長く、狭い画面で日時と重なるため枚数側を縮める
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             text = formatShortDate(folder.latestModifiedSec),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     if (folder.tags.isNotEmpty()) {
@@ -1257,7 +1273,13 @@ private fun BulkAssignBar(
                 TextButton(
                     enabled = selectedCount > 0,
                     onClick = onAssignSelected
-                ) { Text(stringResource(R.string.folder_bulk_tag_selected, selectedCount)) }
+                ) { Text(
+                    pluralStringResource(
+                        R.plurals.folder_bulk_tag_selected,
+                        selectedCount,
+                        selectedCount
+                    )
+                ) }
                 TextButton(
                     enabled = resultCount > 0,
                     onClick = onAssignAll
@@ -1401,11 +1423,27 @@ private fun SyncErrorBanner(message: String, modifier: Modifier = Modifier) {
  * スレッドローカルで 1 個を使い回す (Issue #110)。
  */
 private val shortDateFormatter = object : ThreadLocal<java.text.DateFormat>() {
-    override fun initialValue(): java.text.DateFormat =
-        java.text.DateFormat.getDateTimeInstance(
-            java.text.DateFormat.SHORT,
-            java.text.DateFormat.SHORT
+    /** 作成時のロケール。実行中に言語が変わったら作り直す (Issue #175) */
+    private var createdFor: Locale? = null
+
+    override fun initialValue(): java.text.DateFormat = createForCurrentLocale()
+
+    override fun get(): java.text.DateFormat {
+        if (createdFor != Locale.getDefault()) {
+            set(createForCurrentLocale())
+        }
+        return super.get()
+    }
+
+    private fun createForCurrentLocale(): java.text.DateFormat {
+        val locale = Locale.getDefault()
+        createdFor = locale
+        // カード幅が狭いため、年を省いた「月/日 時:分」にする。並び順は端末の言語設定に従う
+        return SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MdHm"),
+            locale
         )
+    }
 }
 
 private fun formatShortDate(epochSeconds: Long): String {
@@ -1554,7 +1592,11 @@ private fun StaleMediaBanner(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = stringResource(R.string.folder_stale_banner_title, imageCount),
+                text = pluralStringResource(
+                            R.plurals.folder_stale_banner_title,
+                            imageCount.toInt(),
+                            imageCount
+                        ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )

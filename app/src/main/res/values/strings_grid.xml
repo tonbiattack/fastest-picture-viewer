@@ -18,7 +18,7 @@
     <string name="grid_sort_desc_oldest">Sorts by oldest modification date.</string>
     <string name="grid_columns_landscape">Grid columns (landscape)</string>
     <string name="grid_columns_portrait">Grid columns (portrait)</string>
-    <string name="grid_columns_current">Current: %1$d columns (portrait) / %2$d columns (landscape)</string>
+    <string name="grid_columns_current">Columns — portrait: %1$d, landscape: %2$d</string>
     <string name="grid_columns_note">Choose between 1 and 8 columns. The setting is saved separately for portrait and landscape.</string>
     <string name="grid_pinch_note">You can also pinch with two fingers here to change the column count; the count is saved when you release.</string>
     <string name="grid_folder_sort_override_note">This folder is sorted by \"%1$s\". Other folders follow the global setting.</string>

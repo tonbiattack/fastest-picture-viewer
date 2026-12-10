@@ -155,7 +155,7 @@ fun BulkTagAssignDialog(
         text = {
             Column {
                 Text(
-                    stringResource(R.string.tags_bulk_target, targetCount),
+                    pluralStringResource(R.plurals.tags_bulk_target, targetCount, targetCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

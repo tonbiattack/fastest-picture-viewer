@@ -1,0 +1,124 @@
+# Google Play listing (English)
+
+Google Play の既定の掲載言語（en-US）用の文面 (Issue #175)。日本語の掲載文は
+[store-listing.md](store-listing.md) にある。**直訳ではなく、英語圏の利用者向けに書き直している。**
+
+<!-- 文字数は Google Play の上限に合わせて確認すること
+     短い説明: 80 文字以内 / 詳しい説明: 4000 文字以内 -->
+
+## 1. App name
+
+```
+Pictobi
+```
+
+アプリ名は翻訳しない。
+
+## 2. Short description (80 characters max)
+
+```
+Fast, offline photo viewer for huge libraries. Browse by folder, instantly.
+```
+
+文字数: 74
+
+### 代替案
+
+```
+Browse thousands of photos by folder, without the wait. Offline and ad-free.
+```
+
+文字数: 74
+
+## 3. Full description (4000 characters max)
+
+```
+Pictobi is a photo viewer built around one job: finding a folder and viewing the photos in it, without waiting.
+
+If your phone holds tens of thousands of photos, you already know the problem. Gallery apps take seconds to open, the list disappears while it refreshes, and going back to the folder you were just in starts from the top again. Pictobi is designed to avoid all three.
+
+■ Built for very large libraries
+Photo information is cached inside the app and shown immediately on launch. A library of 350,000 photos across 2,600 folders is what it was tested against. Only changes are scanned, so a refresh does not empty the list you are looking at.
+Your photos are never copied, moved, or edited.
+
+■ Find folders, not scroll
+The folder structure of your device is shown as it is, with a thumbnail, the photo count, and the last-updated date. Search folders by name, mark the ones you use as favorites, and pick up exactly where you left off with a "Continue where you left off" card.
+
+■ Tags for your own organization
+Attach tags to folders and filter by them. Combine several tags with AND / OR. You can apply a tag to every folder in a search result at once.
+
+■ Order that matches how you think
+Sort images by name (natural order: 1, 2, 10), newest first, or oldest first. A folder can have its own order while everything else follows the global setting — handy when one folder is best seen in date order.
+
+■ Slide show
+Play a folder automatically at 1, 2, 3, 5, 10, 15, or 30 second intervals. Pause, step forward and back, or end the show at any time. The chosen interval is remembered.
+
+■ Designed not to lose your place
+The list and your viewing position survive going back, switching apps, and Android recreating the app process. You can also turn off position restore if you prefer to start from the top each time.
+
+■ Backup your settings
+Export tags, favorites, excluded folders, and display settings to a JSON file and restore them later. Photos themselves are not included, because they can be regenerated.
+
+■ Private by design
+No network access at all — Pictobi does not request the internet permission. No ads, no analytics SDKs, no accounts. Photos and viewing history never leave your device.
+
+■ What it does not do
+Video playback, photo editing, and cloud sync are out of scope. Pictobi is a viewer for photos already on your device.
+
+■ Permissions
+Photo access is used only to read your images. Nothing is deleted or modified. On Android 14 and later you can grant access to selected photos only; Pictobi will show those.
+
+■ Requirements
+Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microSD card.
+```
+
+文字数: おおよそ 2,600（4000 以内）
+
+## 4. Screenshots (English UI)
+
+英語 UI のスクリーンショットは `store/screenshots-en/` に置いている。1200x1920、Play の比率要件（16:9〜9:16）を満たす。
+
+| ファイル | 内容 |
+| --- | --- |
+| `01-folder-list.png` | フォルダ一覧（「Continue where you left off」カードを含む） |
+| `02-image-grid.png` | 画像一覧（並び順・お気に入り） |
+| `03-viewer.png` | ビューア（ページスクラバー・ファイル名） |
+| `04-slideshow.png` | スライドショー（間隔チップ・操作バー） |
+
+日本語 UI のスクリーンショットは `store/screenshots/` にある。掲載言語ごとに差し替えられる。
+
+撮り直す手順:
+
+1. エミュレータまたは実機でアプリの言語を英語にする（`adb shell cmd locale set-app-locales <pkg> --locales en-US`）
+2. サンプル画像を入れて画面を撮る（`scripts/make-screenshot-samples-en.py` で追加画像を生成できる）
+3. `python -X utf8 scripts/make-store-screenshots-en.py` で 1200x1920 に整える
+4. 生成物は `store/screenshots-en/` に上書きされる
+
+## 5. Release notes (first release)
+
+```
+First release.
+- Fast folder list for very large photo libraries
+- Folder search, favorites, and resume from the last viewed photo
+- Tags with AND / OR filtering, plus bulk tagging from search results
+- Sort images by name, newest, or oldest (per-folder override supported)
+- Slide show with 1-30 second intervals
+- Backup and restore of tags, favorites, and settings
+- Japanese and English UI
+```
+
+## 6. Data safety (English wording)
+
+日本語版と同じ内容を英語で申告する。
+
+- Does your app collect or share any of the required user data types? **No**
+- Is all of the user data collected by your app encrypted in transit? **Not applicable**（通信しない）
+- Do you provide a way for users to request that their data is deleted? **Not applicable**
+
+権限の用途（英語）:
+
+| 権限 | 用途 |
+| --- | --- |
+| `READ_MEDIA_IMAGES` | Read photos chosen by the user for display in the app. |
+| `READ_EXTERNAL_STORAGE` (Android 12 and below) | Read photo files on shared storage. |
+| `POST_NOTIFICATIONS` | Show an in-app style notice about images that can no longer be found. Never used for marketing. |
