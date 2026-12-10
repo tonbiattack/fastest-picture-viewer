@@ -16,7 +16,8 @@ Android 向けのオープンソース画像ビューア。35万枚規模のラ�
 
 [ダウンロード](https://github.com/tonbiattack/fastest-picture-viewer/releases/latest) ·
 [ドキュメント](docs/) ·
-[Issues](https://github.com/tonbiattack/fastest-picture-viewer/issues)
+[Issues](https://github.com/tonbiattack/fastest-picture-viewer/issues) ·
+[English](README.en.md)
 
 </div>
 

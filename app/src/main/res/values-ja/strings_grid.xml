@@ -17,7 +17,7 @@
     <string name="grid_sort_desc_oldest">更新日時の古い順で並べます。</string>
     <string name="grid_columns_landscape">画像一覧の列数 (横向き)</string>
     <string name="grid_columns_portrait">画像一覧の列数 (縦向き)</string>
-    <string name="grid_columns_current">現在の設定: 縦 %1$d 列 / 横 %2$d 列</string>
+    <string name="grid_columns_current">列数: 縦 %1$d / 横 %2$d</string>
     <string name="grid_columns_note">1〜8列から選択できます。縦向き・横向きそれぞれで保存されます。</string>
     <string name="grid_pinch_note">写真一覧では2本指のピンチでも列数を変えられます (指を離すとその列数が保存されます)。</string>
     <string name="grid_folder_sort_override_note">このフォルダだけ「%1$s」で並べます。他のフォルダは全体の設定に従います。</string>
