@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 「お気に入りのみ表示」中のバー。
@@ -51,14 +53,14 @@ fun ActiveFavoritesFilterBar(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "お気に入りのみ表示中（${count} 件）",
+                text = stringResource(R.string.favorites_filter_active, count),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onClear) { Text("すべて表示") }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.common_show_all)) }
         }
     }
 }

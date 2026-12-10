@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_favorites の日本語文言 (Issue #175)。
+-->
+<resources>
+
+    <string name="favorites_title">お気に入り画像</string>
+    <string name="favorites_empty">お気に入り画像がありません</string>
+
+</resources>

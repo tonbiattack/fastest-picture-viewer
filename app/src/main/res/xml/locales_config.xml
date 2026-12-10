@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13 以降の「アプリ別言語」設定に表示する対応言語。
+  アプリ内で切り替え可能な言語をここに列挙する (Issue #175)。
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="ja" />
+</locale-config>

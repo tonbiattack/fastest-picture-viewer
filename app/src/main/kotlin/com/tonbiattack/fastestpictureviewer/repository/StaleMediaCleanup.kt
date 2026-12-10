@@ -1,4 +1,6 @@
 package com.tonbiattack.fastestpictureviewer.repository
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 
 /**
  * 「実体が見つからない画像」を一覧から整理してよいかの判定 (Issue #80)。
@@ -21,7 +23,7 @@ object StaleMediaCleanup {
         data class Allowed(val folderKeys: List<String>) : Decision
 
         /** 整理しない。理由を返す */
-        data class Rejected(val reason: String) : Decision
+        data class Rejected(val message: UserMessage) : Decision
     }
 
     /**
@@ -37,7 +39,7 @@ object StaleMediaCleanup {
         totalFolders: Int
     ): Decision {
         if (candidates.isEmpty()) {
-            return Decision.Rejected("整理する対象がありません")
+            return Decision.Rejected(UserMessage.Text(R.string.cleanup_no_candidates))
         }
 
         // マウントされていないボリュームの候補は絶対に触らない。
@@ -47,8 +49,11 @@ object StaleMediaCleanup {
 
         if (mounted.isEmpty()) {
             return Decision.Rejected(
-                "対象のストレージが見つかりません。SD カードが外れていないか確認してください" +
-                    if (skipped > 0) "（$skipped 件を保留）" else ""
+                if (skipped > 0) {
+                    UserMessage.Text(R.string.cleanup_no_storage_skipped, skipped)
+                } else {
+                    UserMessage.Text(R.string.cleanup_no_storage)
+                }
             )
         }
 
@@ -65,8 +70,10 @@ object StaleMediaCleanup {
             mounted.size.toDouble() / totalFolders > SUSPICIOUS_RATIO
         ) {
             return Decision.Rejected(
-                "対象が多すぎるため中止しました（${mounted.size}/$totalFolders フォルダ）。" +
-                    "SD カードや権限の状態を確認してください"
+                UserMessage.Text(
+                    R.string.cleanup_too_many,
+                    listOf(mounted.size, totalFolders)
+                )
             )
         }
 

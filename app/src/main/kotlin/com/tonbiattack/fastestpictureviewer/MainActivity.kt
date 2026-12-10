@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -196,36 +197,36 @@ private fun StartupFailureScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "画像の情報を読み込めませんでした",
+            text = stringResource(R.string.startup_error_title),
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(12.dp))
         Text(
             text = if (canReset) {
-                "画像の情報を保存しているファイルが壊れている可能性があります。"
+                stringResource(R.string.startup_error_body_corrupted)
             } else {
-                "端末の空き容量や権限を確認して、もう一度お試しください。"
+                stringResource(R.string.startup_error_body_other)
             },
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(16.dp))
         if (canReset) {
             Text(
-                text = DatabaseError.RESET_DESCRIPTION,
+                text = stringResource(R.string.startup_error_reset_description),
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(12.dp))
             Button(onClick = onReset) {
-                Text("画像の情報を作り直す")
+                Text(stringResource(R.string.startup_error_reset))
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "壊れたファイルは端末内に退避され、削除はされません。",
+                text = stringResource(R.string.startup_error_reset_note),
                 style = MaterialTheme.typography.bodySmall
             )
         } else {
             Button(onClick = onRetry) {
-                Text("再試行")
+                Text(stringResource(R.string.startup_error_retry))
             }
         }
     }

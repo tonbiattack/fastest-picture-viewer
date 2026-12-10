@@ -5,6 +5,11 @@ import android.database.sqlite.SQLiteDiskIOException
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Context
 
 /**
  * DB 異常の判定テスト (Issue #88)。
@@ -13,7 +18,12 @@ import org.junit.Test
  * 捕捉できずに起動直後クラッシュした。原因を「破損」と「その他」に分け、
  * 初期化を勧めてよいのは破損のときだけであることを固定する。
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "ja")
 class DatabaseErrorTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
 
     @Test
     fun `file is not a database は破損と判定する`() {
@@ -61,7 +71,8 @@ class DatabaseErrorTest {
 
     @Test
     fun `案内に個人情報を含めない`() {
-        val text = DatabaseError.RESET_DESCRIPTION + DatabaseError.RESET_DONE
+        val text = context.getString(DatabaseError.RESET_DESCRIPTION) +
+            context.getString(DatabaseError.RESET_DONE)
         assertFalse(text.contains("/storage"))
         assertFalse(text.contains("DCIM"))
         assertFalse(text.contains(".db"))

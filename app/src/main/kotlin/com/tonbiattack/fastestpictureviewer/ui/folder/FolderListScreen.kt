@@ -101,12 +101,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.folderThumbnailRequest
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.core.permission.MediaAccessLevel
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
-import com.tonbiattack.fastestpictureviewer.repository.MediaRescanHint
 import com.tonbiattack.fastestpictureviewer.ui.components.ActiveFavoritesFilterBar
 import com.tonbiattack.fastestpictureviewer.ui.components.CompactSearchBar
 import com.tonbiattack.fastestpictureviewer.ui.components.FastScroller
@@ -116,6 +116,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.tonbiattack.fastestpictureviewer.core.ui.text
 
 /**
  * フォルダ一覧画面。
@@ -212,18 +215,18 @@ fun FolderListScreen(
     if (showClearCacheDialog) {
         AlertDialog(
             onDismissRequest = { showClearCacheDialog = false },
-            title = { Text("画像キャッシュを削除") },
-            text = { Text("サムネイルと先読みのキャッシュを削除します。画像やフォルダの情報は削除されません。") },
+            title = { Text(stringResource(R.string.folder_cache_clear_title)) },
+            text = { Text(stringResource(R.string.folder_cache_clear_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showClearCacheDialog = false
                         onClearImageCache()
                     }
-                ) { Text("削除") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { showClearCacheDialog = false }) { Text("キャンセル") }
+                TextButton(onClick = { showClearCacheDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -246,11 +249,11 @@ fun FolderListScreen(
     pendingExclude?.let { folder ->
         AlertDialog(
             onDismissRequest = { pendingExclude = null },
-            title = { Text("フォルダを除外") },
+            title = { Text(stringResource(R.string.folder_exclude_title)) },
             text = {
                 Text(
-                    "「${folder.folderName}」をフォルダ一覧から除外します。" +
-                        "元の画像は削除されません。設定の「除外フォルダ」から解除できます。"
+                    stringResource(R.string.folder_exclude_message, folder.folderName) +
+                        stringResource(R.string.folder_exclude_note)
                 )
             },
             confirmButton = {
@@ -259,10 +262,10 @@ fun FolderListScreen(
                         pendingExclude = null
                         onExcludeFolder(folder)
                     }
-                ) { Text("除外") }
+                ) { Text(stringResource(R.string.folder_exclude_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingExclude = null }) { Text("キャンセル") }
+                TextButton(onClick = { pendingExclude = null }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -332,7 +335,7 @@ fun FolderListScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("フォルダ") },
+                    title = { Text(stringResource(R.string.folder_title)) },
                     actions = {
                         IconButton(
                             onClick = {
@@ -347,15 +350,15 @@ fun FolderListScreen(
                         ) {
                             // 検索中は閉じるアイコンにして、同じ位置で解除できることを示す (Issue #100)
                             if (searchActive || state.isSearching) {
-                                Icon(Icons.Filled.Close, contentDescription = "検索を閉じる")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.common_search_close))
                             } else {
-                                Icon(Icons.Filled.Search, contentDescription = "フォルダを検索")
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.folder_search_images))
                             }
                         }
                         IconButton(onClick = viewModel::toggleFavoritesOnly) {
                             Icon(
                                 Icons.Filled.Star,
-                                contentDescription = "お気に入りのみ表示",
+                                contentDescription = stringResource(R.string.common_favorites_only),
                                 tint = if (state.favoritesOnly) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -378,61 +381,61 @@ fun FolderListScreen(
                                     onManualRefresh()
                                 }
                             ) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "全件再同期")
+                                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.folder_resync))
                             }
                         }
                         Box {
                             IconButton(onClick = { topMenuExpanded = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "メニュー")
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.common_menu))
                             }
                             DropdownMenu(
                                 expanded = topMenuExpanded,
                                 onDismissRequest = { topMenuExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("表示設定") },
+                                    text = { Text(stringResource(R.string.common_display_settings)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         showDisplaySettings = true
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("お気に入り画像") },
+                                    text = { Text(stringResource(R.string.favorites_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         onOpenFavorites()
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("タグで絞り込み") },
+                                    text = { Text(stringResource(R.string.tags_filter_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         showTagFilter = true
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("タグの管理") },
+                                    text = { Text(stringResource(R.string.tags_manage_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         showTagManagement = true
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("除外フォルダ") },
+                                    text = { Text(stringResource(R.string.excluded_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         onOpenExcludedFolders()
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("画像キャッシュを削除") },
+                                    text = { Text(stringResource(R.string.folder_cache_clear_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         showClearCacheDialog = true
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("バックアップ") },
+                                    text = { Text(stringResource(R.string.backup_title)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         onOpenBackup()
@@ -440,7 +443,7 @@ fun FolderListScreen(
                                 )
                                 // アプリ内ヘルプ (Issue #127)。オフラインで読める
                                 DropdownMenuItem(
-                                    text = { Text("ヘルプ・操作ガイド") },
+                                    text = { Text(stringResource(R.string.folder_help)) },
                                     onClick = {
                                         topMenuExpanded = false
                                         onOpenHelp()
@@ -458,7 +461,7 @@ fun FolderListScreen(
                         query = state.searchQuery,
                         onQueryChange = viewModel::onSearchQueryChange,
                         onClear = viewModel::clearSearch,
-                        placeholder = "フォルダ名で検索",
+                        placeholder = stringResource(R.string.folder_search_hint),
                         focusRequestKey = searchFocusRequest,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
@@ -491,7 +494,7 @@ fun FolderListScreen(
                         },
                         modifier = Modifier.padding(horizontal = 8.dp)
                     ) {
-                        Text("複数選択してタグを一括付与")
+                        Text(stringResource(R.string.folder_bulk_tag))
                     }
                 }
                 if (state.tagFilter.isActive) {
@@ -600,7 +603,7 @@ fun FolderListScreen(
             // 同期失敗メッセージは一覧の上に重ねて表示 (既存一覧は消さない)
             state.errorMessage?.let { message ->
                 SyncErrorBanner(
-                    message = message,
+                    message = message.text(),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(16.dp)
@@ -640,7 +643,7 @@ fun FolderListScreen(
             val reminder = state.backupReminderMessage
             if (state.suggestBackup && reminder != null) {
                 BackupReminderBanner(
-                    message = reminder,
+                    message = reminder.text(),
                     onOpenBackup = {
                         viewModel.onBackupScreenOpened()
                         onOpenBackup()
@@ -659,14 +662,9 @@ fun FolderListScreen(
     if (showCleanupDialog) {
         AlertDialog(
             onDismissRequest = { showCleanupDialog = false },
-            title = { Text("見つからない画像の情報を整理") },
+            title = { Text(stringResource(R.string.folder_stale_organize_title)) },
             text = {
-                Text(
-                    "${state.staleImageCount} 枚の画像が見つかりません。\n\n" +
-                        "端末から削除された画像の「登録情報」だけを片付けます。" +
-                        "写真そのものは削除しません。\n\n" +
-                        "SD カードが外れている場合は実行されません。"
-                )
+                Text(stringResource(R.string.folder_stale_organize_message, state.staleImageCount))
             },
             confirmButton = {
                 TextButton(
@@ -674,10 +672,10 @@ fun FolderListScreen(
                         showCleanupDialog = false
                         viewModel.cleanupStaleEntries()
                     }
-                ) { Text("整理する") }
+                ) { Text(stringResource(R.string.folder_stale_organize_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCleanupDialog = false }) { Text("やめる") }
+                TextButton(onClick = { showCleanupDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -687,10 +685,10 @@ fun FolderListScreen(
     cleanupMessage?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::clearCleanupMessage,
-            title = { Text("整理の結果") },
-            text = { Text(message) },
+            title = { Text(stringResource(R.string.folder_stale_result_title)) },
+            text = { Text(message.text()) },
             confirmButton = {
-                TextButton(onClick = viewModel::clearCleanupMessage) { Text("閉じる") }
+                TextButton(onClick = viewModel::clearCleanupMessage) { Text(stringResource(R.string.common_close)) }
             }
         )
     }
@@ -711,18 +709,18 @@ private fun DisplaySettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("表示設定") },
+        title = { Text(stringResource(R.string.common_display_settings)) },
         text = {
             // 端末の画面が小さい場合でも設定項目が切れないよう縦スクロール可能にする (Issue #53)
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("フォルダ一覧の列数", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.folder_columns_title), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (count in 1..4) {
                         FilterChip(
                             selected = columnCount == count,
                             onClick = { onColumnCountChange(count) },
-                            label = { Text("${count}列") }
+                            label = { Text(pluralStringResource(R.plurals.folder_column_count, count, count)) }
                         )
                     }
                 }
@@ -732,24 +730,24 @@ private fun DisplaySettingsDialog(
                         FilterChip(
                             selected = columnCount == count,
                             onClick = { onColumnCountChange(count) },
-                            label = { Text("${count}列") }
+                            label = { Text(pluralStringResource(R.plurals.folder_column_count, count, count)) }
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                Text("フォルダ一覧の並び順", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.folder_sort_title), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = sortMode == FolderSortMode.LATEST,
                         onClick = { onSortModeChange(FolderSortMode.LATEST) },
-                        label = { Text("更新日時順") }
+                        label = { Text(stringResource(R.string.folder_sort_date)) }
                     )
                     FilterChip(
                         selected = sortMode == FolderSortMode.RECENT,
                         onClick = { onSortModeChange(FolderSortMode.RECENT) },
-                        label = { Text("最近閲覧順") }
+                        label = { Text(stringResource(R.string.folder_sort_recent)) }
                     )
                 }
 
@@ -767,9 +765,9 @@ private fun DisplaySettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("「前回の続き」を表示", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.folder_resume_show_label), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "最後に見たフォルダ・画像のカードを一覧の上に表示します。",
+                            stringResource(R.string.folder_resume_show_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -796,15 +794,15 @@ private fun DisplaySettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "「見つからない画像」の通知を表示",
+                            stringResource(R.string.folder_stale_notice_setting),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             if (staleImageCount > 0L) {
-                                "現在 ${staleImageCount} 枚あります。" +
-                                    "オフにしても検出と整理の機能は使えます。"
+                                stringResource(R.string.folder_stale_notice_count, staleImageCount) +
+                                    stringResource(R.string.folder_stale_notice_note)
                             } else {
-                                "オフにしても検出と整理の機能は使えます。"
+                                stringResource(R.string.folder_stale_notice_note)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -819,7 +817,7 @@ private fun DisplaySettingsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         }
     )
 }
@@ -959,7 +957,7 @@ private fun ResumeFolderCard(
             ) {
                 AsyncImage(
                     model = request,
-                    contentDescription = folder.folderName,
+                    contentDescription = folderNameLabel(folder.folderName),
                     contentScale = ContentScale.Crop,
                     error = painterResource(R.drawable.ic_broken_image),
                     modifier = Modifier.fillMaxSize()
@@ -968,24 +966,24 @@ private fun ResumeFolderCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "前回の続き",
+                    stringResource(R.string.folder_resume_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = folder.folderName,
+                    text = folderNameLabel(folder.folderName),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${folder.imageCount} 枚",
+                    pluralStringResource(R.plurals.common_image_count, folder.imageCount.toInt(), folder.imageCount.toInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = onClear) {
-                Icon(Icons.Filled.Close, contentDescription = "前回の続きをクリア")
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.folder_resume_clear))
             }
         }
     }
@@ -1046,8 +1044,8 @@ private fun FolderGridCell(
                             menuExpanded = true
                         }
                     },
-                    onClickLabel = if (selectionMode) "選択を切り替え" else "フォルダを開く",
-                    onLongClickLabel = "フォルダメニュー"
+                    onClickLabel = if (selectionMode) stringResource(R.string.folder_select_toggle) else stringResource(R.string.folder_open),
+                    onLongClickLabel = stringResource(R.string.folder_menu)
                 )
         ) {
             Column {
@@ -1059,7 +1057,7 @@ private fun FolderGridCell(
                 ) {
                     AsyncImage(
                         model = request,
-                        contentDescription = folder.folderName,
+                        contentDescription = folderNameLabel(folder.folderName),
                         contentScale = ContentScale.Crop,
                         error = painterResource(R.drawable.ic_broken_image),
                         // 読めなかった代表画像を通知し、フォルダごと非表示にできるようにする (Issue #77)
@@ -1084,14 +1082,14 @@ private fun FolderGridCell(
                             if (folder.isFavorite) {
                                 Icon(
                                     Icons.Filled.Star,
-                                    contentDescription = "フォルダのお気に入りから解除",
+                                    contentDescription = stringResource(R.string.folder_favorite_remove),
                                     tint = Color(0xFFFFC107),
                                     modifier = Modifier.size(18.dp)
                                 )
                             } else {
                                 Icon(
                                     painterResource(R.drawable.ic_star_outline),
-                                    contentDescription = "フォルダのお気に入りに追加",
+                                    contentDescription = stringResource(R.string.folder_favorite_add),
                                     tint = Color.White.copy(alpha = 0.85f),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1102,7 +1100,7 @@ private fun FolderGridCell(
 
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     Text(
-                        text = folder.folderName,
+                        text = folderNameLabel(folder.folderName),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1113,7 +1111,7 @@ private fun FolderGridCell(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "${folder.imageCount} 枚",
+                            text = pluralStringResource(R.plurals.common_image_count, folder.imageCount.toInt(), folder.imageCount.toInt()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1158,14 +1156,14 @@ private fun FolderGridCell(
                 if (selected) {
                     Icon(
                         Icons.Filled.CheckCircle,
-                        contentDescription = "選択済み",
+                        contentDescription = stringResource(R.string.folder_selected),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 } else {
                     Icon(
                         Icons.Filled.CheckCircle,
-                        contentDescription = "未選択",
+                        contentDescription = stringResource(R.string.folder_not_selected),
                         tint = Color.Transparent,
                         modifier = Modifier.size(20.dp)
                     )
@@ -1181,8 +1179,8 @@ private fun FolderGridCell(
             DropdownMenuItem(
                 text = {
                     Text(
-                        if (folder.isFavorite) "お気に入りから解除"
-                        else "お気に入りに追加"
+                        if (folder.isFavorite) stringResource(R.string.folder_favorite_remove_short)
+                        else stringResource(R.string.folder_favorite_add_short)
                     )
                 },
                 onClick = {
@@ -1191,14 +1189,14 @@ private fun FolderGridCell(
                 }
             )
             DropdownMenuItem(
-                text = { Text("タグを編集") },
+                text = { Text(stringResource(R.string.folder_tag_edit)) },
                 onClick = {
                     menuExpanded = false
                     onEditTags()
                 }
             )
             DropdownMenuItem(
-                text = { Text("このフォルダを除外") },
+                text = { Text(stringResource(R.string.folder_exclude_menu)) },
                 onClick = {
                     menuExpanded = false
                     onExcludeRequest()
@@ -1250,20 +1248,20 @@ private fun BulkAssignBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "選択中 ${selectedCount} 件 / 検索結果 ${resultCount} 件",
+                    stringResource(R.string.folder_selection_summary, selectedCount, resultCount),
                     style = MaterialTheme.typography.bodySmall
                 )
-                TextButton(onClick = onCancel) { Text("やめる") }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     enabled = selectedCount > 0,
                     onClick = onAssignSelected
-                ) { Text("選択した ${selectedCount} 件にタグ付与") }
+                ) { Text(stringResource(R.string.folder_bulk_tag_selected, selectedCount)) }
                 TextButton(
                     enabled = resultCount > 0,
                     onClick = onAssignAll
-                ) { Text("検索結果すべて ${resultCount} 件に付与") }
+                ) { Text(stringResource(R.string.folder_bulk_tag_all, resultCount)) }
             }
         }
     }
@@ -1277,7 +1275,11 @@ private fun ActiveTagFilterBar(
     onClear: () -> Unit
 ) {
     val names = tags.filter { it.tagId in filter.tagIds }.map { it.displayName }
-    val label = names.joinToString(if (filter.mode == TagFilterMode.AND) " かつ " else " または ")
+    // 区切り語も言語ごとに切り替える (Issue #175)
+    val separator = stringResource(
+        if (filter.mode == TagFilterMode.AND) R.string.tags_join_and else R.string.tags_join_or
+    )
+    val label = names.joinToString(separator)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.secondaryContainer
@@ -1289,26 +1291,26 @@ private fun ActiveTagFilterBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (label.isBlank()) "タグで絞り込み中" else "タグ: $label",
+                text = if (label.isBlank()) stringResource(R.string.folder_tag_filter_active) else stringResource(R.string.folder_tag_filter_label, label),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onClear) { Text("解除") }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.common_clear)) }
         }
     }
 }
 
 @Composable
 private fun LoadingHint() {
-    HintColumn(icon = { CircularProgressIndicator() }, text = "読み込み中…")
+    HintColumn(icon = { CircularProgressIndicator() }, text = stringResource(R.string.common_loading))
 }
 
 @Composable
 private fun InitialScanHint() {
-    HintColumn(icon = { CircularProgressIndicator() }, text = "初回スキャンをしています…")
+    HintColumn(icon = { CircularProgressIndicator() }, text = stringResource(R.string.folder_initial_scan))
 }
 
 @Composable
@@ -1319,11 +1321,11 @@ private fun EmptyHint(
     tagFilterActive: Boolean
 ) {
     val message = when {
-        searchQuery.isNotBlank() -> "一致するフォルダがありません"
-        tagFilterActive && hasFolders -> "タグに一致するフォルダがありません"
-        favoritesOnly && hasFolders -> "お気に入りのフォルダがありません"
-        hasFolders -> "表示できるフォルダがありません"
-        else -> "画像が見つかりませんでした"
+        searchQuery.isNotBlank() -> stringResource(R.string.folder_empty_search)
+        tagFilterActive && hasFolders -> stringResource(R.string.folder_empty_tag)
+        favoritesOnly && hasFolders -> stringResource(R.string.folder_empty_favorite)
+        hasFolders -> stringResource(R.string.folder_empty_hidden)
+        else -> stringResource(R.string.folder_empty_no_images)
     }
     HintColumn(text = message)
 }
@@ -1362,13 +1364,13 @@ private fun PermissionBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "画像の読み取り権限がありません。既存のキャッシュを表示しています。",
+                text = stringResource(R.string.folder_permission_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onRequestPermission) {
-                Text("許可する")
+                Text(stringResource(R.string.folder_permission_grant))
             }
         }
     }
@@ -1398,9 +1400,12 @@ private fun SyncErrorBanner(message: String, modifier: Modifier = Modifier) {
  * セルごとに毎回作るとスクロール・初回描画で無視できない負荷になるため、
  * スレッドローカルで 1 個を使い回す (Issue #110)。
  */
-private val shortDateFormatter = object : ThreadLocal<SimpleDateFormat>() {
-    override fun initialValue(): SimpleDateFormat =
-        SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
+private val shortDateFormatter = object : ThreadLocal<java.text.DateFormat>() {
+    override fun initialValue(): java.text.DateFormat =
+        java.text.DateFormat.getDateTimeInstance(
+            java.text.DateFormat.SHORT,
+            java.text.DateFormat.SHORT
+        )
 }
 
 private fun formatShortDate(epochSeconds: Long): String {
@@ -1428,18 +1433,18 @@ private fun MediaRescanBanner(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "新しい写真が見つかりませんでした",
+                text = stringResource(R.string.folder_no_new_photos),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )
             Text(
-                text = MediaRescanHint.MESSAGE,
+                text = stringResource(R.string.rescan_hint_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.padding(top = 4.dp)
             )
             Text(
-                text = MediaRescanHint.DETAIL,
+                text = stringResource(R.string.rescan_hint_detail),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.padding(top = 4.dp)
@@ -1448,7 +1453,7 @@ private fun MediaRescanBanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDismiss) { Text("閉じる") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
             }
         }
     }
@@ -1476,7 +1481,7 @@ private fun BackupReminderBanner(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "バックアップの書き出し",
+                text = stringResource(R.string.folder_backup_reminder_title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
@@ -1490,8 +1495,8 @@ private fun BackupReminderBanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onSnooze) { Text("あとで") }
-                TextButton(onClick = onOpenBackup) { Text("書き出す") }
+                TextButton(onClick = onSnooze) { Text(stringResource(R.string.folder_backup_reminder_later)) }
+                TextButton(onClick = onOpenBackup) { Text(stringResource(R.string.folder_backup_reminder_export)) }
             }
         }
     }
@@ -1549,12 +1554,12 @@ private fun StaleMediaBanner(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "見つからない画像が ${imageCount} 枚あります",
+                text = stringResource(R.string.folder_stale_banner_title, imageCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
             Text(
-                text = "端末から削除された画像の登録情報が残っています。写真そのものは削除されません。",
+                text = stringResource(R.string.folder_stale_banner_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(top = 4.dp)
@@ -1563,7 +1568,7 @@ private fun StaleMediaBanner(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onCleanup) { Text("整理する") }
+                TextButton(onClick = onCleanup) { Text(stringResource(R.string.folder_stale_organize_action)) }
             }
         }
     }

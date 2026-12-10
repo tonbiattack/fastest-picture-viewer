@@ -39,6 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tonbiattack.fastestpictureviewer.data.BackupData
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.text
 
 /**
  * 復元前の確認ダイアログ (Issue #111)。
@@ -50,7 +53,7 @@ import com.tonbiattack.fastestpictureviewer.data.BackupData
 @Composable
 internal fun RestoreConfirmDialog(
     data: BackupData,
-    exportedAtLabel: String,
+    exportedAtLabel: String?,
     settingsLabel: String,
     onConfirm: () -> Unit,
     onCancel: () -> Unit
@@ -58,21 +61,24 @@ internal fun RestoreConfirmDialog(
     val summary = data.summary
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("バックアップを取り込みますか？") },
+        title = { Text(stringResource(R.string.backup_import_confirm_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "書き出し日時（記録値）: $exportedAtLabel",
+                    stringResource(
+                        R.string.backup_exported_at,
+                        exportedAtLabel ?: stringResource(R.string.common_unknown)
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "お気に入り・タグ・除外フォルダは、いまのデータを消さずに追加します。",
+                    stringResource(R.string.backup_import_merge_note),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "表示設定は、いまの設定をバックアップの値で上書きします。",
+                    stringResource(R.string.backup_import_overwrite_note),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(4.dp))
@@ -83,24 +89,24 @@ internal fun RestoreConfirmDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "画像そのもの・閲覧履歴・サムネイルは対象外です（復元されません）。",
+                    stringResource(R.string.backup_import_scope_note),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))
-                Text("タグ: ${summary.tags} 件", style = MaterialTheme.typography.bodySmall)
-                Text("フォルダのタグ: ${summary.folderTags} 件", style = MaterialTheme.typography.bodySmall)
-                Text("フォルダお気に入り: ${summary.favoriteFolders} 件", style = MaterialTheme.typography.bodySmall)
-                Text("画像お気に入り: ${summary.favoriteImages} 件", style = MaterialTheme.typography.bodySmall)
-                Text("除外フォルダ: ${summary.excludedFolders} 件", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.backup_summary_tags, summary.tags), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.backup_summary_folder_tags, summary.folderTags), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.backup_summary_folder_favorites, summary.favoriteFolders), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.backup_summary_image_favorites, summary.favoriteImages), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.backup_summary_excluded, summary.excludedFolders), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("取り込む") }
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.backup_import_action)) }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text("キャンセル") }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -154,7 +160,7 @@ fun BackupScreen(
         RestoreConfirmDialog(
             data = data,
             exportedAtLabel = viewModel.exportedAtLabel(data),
-            settingsLabel = viewModel.settingsLabel(data.settings),
+            settingsLabel = viewModel.settingsLabel(data.settings).text(),
             onConfirm = viewModel::confirmImport,
             onCancel = viewModel::cancelImport
         )
@@ -163,10 +169,10 @@ fun BackupScreen(
     state.error?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::clearMessage,
-            title = { Text(state.errorTitle) },
-            text = { Text(message) },
+            title = { Text(state.errorTitle.text()) },
+            text = { Text(message.text()) },
             confirmButton = {
-                TextButton(onClick = viewModel::clearMessage) { Text("閉じる") }
+                TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.common_close)) }
             }
         )
     }
@@ -175,10 +181,10 @@ fun BackupScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("バックアップ") },
+                title = { Text(stringResource(R.string.backup_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -196,13 +202,13 @@ fun BackupScreen(
                     .padding(16.dp)
             ) {
                 Text(
-                    "タグ・お気に入り・除外フォルダ・表示設定をファイルに保存します。",
+                    stringResource(R.string.backup_description),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "端末の故障や買い替えに備えて、ときどき書き出しておいてください。" +
-                        "画像そのものは含まれません（再生成できます）。",
+                    stringResource(R.string.backup_tip) +
+                        stringResource(R.string.backup_scope_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -211,7 +217,7 @@ fun BackupScreen(
                 viewModel.lastExportedLabel()?.let { label ->
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = label,
+                        text = label.text(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -222,7 +228,7 @@ fun BackupScreen(
                 viewModel.autoBackupLabel(autoBackupStore)?.let { label ->
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = label,
+                        text = label.text(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -232,10 +238,10 @@ fun BackupScreen(
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
 
-                Text("書き出す", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_export_heading), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "保存先を選んで JSON ファイルを書き出します。",
+                    stringResource(R.string.backup_export_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -252,7 +258,7 @@ fun BackupScreen(
                         )
                         Spacer(Modifier.height(0.dp))
                     } else {
-                        Text("バックアップを書き出す")
+                        Text(stringResource(R.string.backup_export_action))
                     }
                 }
 
@@ -260,11 +266,11 @@ fun BackupScreen(
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
 
-                Text("復元する", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_restore_heading), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "書き出した JSON を選び、内容を確認してから取り込みます。" +
-                        "既存のタグやお気に入りは消えません。",
+                    stringResource(R.string.backup_restore_description) +
+                        stringResource(R.string.backup_restore_keep_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -280,7 +286,7 @@ fun BackupScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("バックアップから復元")
+                        Text(stringResource(R.string.backup_restore_action))
                     }
                 }
 
@@ -293,7 +299,7 @@ fun BackupScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                message,
+                                message.text(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -301,15 +307,15 @@ fun BackupScreen(
                             TextButton(
                                 onClick = viewModel::clearMessage,
                                 modifier = Modifier.align(Alignment.End)
-                            ) { Text("閉じる") }
+                            ) { Text(stringResource(R.string.common_close)) }
                         }
                     }
                 }
 
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    "注意: 復元しても、フォルダの場所や名前が変わっている場合は紐付きません。" +
-                        "画像のお気に入りは端末ごとに URI が変わるため、引き継げないことがあります。",
+                    stringResource(R.string.backup_restore_warning_folder) +
+                        stringResource(R.string.backup_restore_warning_uri),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Start

@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.tonbiattack.fastestpictureviewer.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 
 /**
  * スライドショーの操作バー (Issue #124)。
@@ -56,7 +58,7 @@ fun SlideshowControls(
                 IconButton(onClick = onPrevious) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "前の画像へ"
+                        contentDescription = stringResource(R.string.viewer_previous_image)
                     )
                 }
                 IconButton(onClick = onTogglePlay) {
@@ -64,20 +66,20 @@ fun SlideshowControls(
                         // 一時停止は「停止」と同じ四角で表す（material-icons-core に Pause が無い）
                         Icon(
                             painterResource(R.drawable.ic_pause),
-                            contentDescription = "一時停止"
+                            contentDescription = stringResource(R.string.viewer_pause)
                         )
                     } else {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "再生")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.viewer_play))
                     }
                 }
                 IconButton(onClick = onNext) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "次の画像へ"
+                        contentDescription = stringResource(R.string.viewer_next_image)
                     )
                 }
                 IconButton(onClick = onStop) {
-                    Icon(Icons.Filled.Close, contentDescription = "スライドショーを終了")
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.viewer_slideshow_end))
                 }
             }
             // 表示間隔。選択肢が 7 つあるため横スクロールで収める
@@ -89,7 +91,7 @@ fun SlideshowControls(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "間隔",
+                    text = stringResource(R.string.viewer_slideshow_interval),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -97,7 +99,15 @@ fun SlideshowControls(
                     FilterChip(
                         selected = candidate == interval,
                         onClick = { onIntervalChange(candidate) },
-                        label = { Text(candidate.label) },
+                        label = {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.viewer_slideshow_interval_seconds,
+                                    candidate.seconds,
+                                    candidate.seconds
+                                )
+                            )
+                        },
                         modifier = Modifier.size(width = 64.dp, height = 32.dp)
                     )
                 }

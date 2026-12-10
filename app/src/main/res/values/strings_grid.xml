@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_grid の英語文言 (Issue #175)。
+  日本語は values-ja/strings_grid.xml に置く。
+-->
+<resources>
+
+    <string name="grid_folder_name">Folder name</string>
+    <string name="grid_no_search_results">No matching images</string>
+    <string name="grid_resume_title">Start from last position</string>
+    <string name="grid_resume_on">Opening a folder starts at the last viewed position.</string>
+    <string name="grid_resume_off">Opening a folder always starts from the beginning.</string>
+    <string name="grid_folder_sort_title">Sort order for this folder</string>
+    <string name="grid_sort_follow_global">Use global setting</string>
+    <string name="grid_global_sort_title">Image order (all folders)</string>
+    <string name="grid_sort_desc_name">Sorts by file name in natural order (1, 2, 10).</string>
+    <string name="grid_sort_desc_newest">Sorts by newest modification date.</string>
+    <string name="grid_sort_desc_oldest">Sorts by oldest modification date.</string>
+    <string name="grid_columns_landscape">Grid columns (landscape)</string>
+    <string name="grid_columns_portrait">Grid columns (portrait)</string>
+    <string name="grid_columns_current">Current: %1$d columns (portrait) / %2$d columns (landscape)</string>
+    <string name="grid_columns_note">Choose between 1 and 8 columns. The setting is saved separately for portrait and landscape.</string>
+    <string name="grid_pinch_note">You can also pinch with two fingers here to change the column count; the count is saved when you release.</string>
+    <string name="grid_folder_sort_override_note">This folder is sorted by \"%1$s\". Other folders follow the global setting.</string>
+    <string name="grid_folder_sort_global_note">Following the global setting (%1$s). Tap an option above to change this folder only.</string>
+    <plurals name="grid_column_count">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+
+    <!-- 並び順のラベル (ImageSortMode) -->
+    <string name="grid_sort_name">Name order</string>
+    <string name="grid_sort_date_newest">Newest first</string>
+    <string name="grid_sort_date_oldest">Oldest first</string>
+
+</resources>

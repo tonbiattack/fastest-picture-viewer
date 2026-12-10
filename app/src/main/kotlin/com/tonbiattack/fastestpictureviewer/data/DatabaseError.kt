@@ -1,6 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.data
 
 import android.database.sqlite.SQLiteDatabaseCorruptException
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * DB を開けなかった原因の判定 (Issue #88)。
@@ -40,11 +41,10 @@ object DatabaseError {
      * 初期化の前に伝える内容。何が失われ、何が残るかを明示する。
      * フォルダ名・ファイル名は含めない。
      */
-    const val RESET_DESCRIPTION =
-        "写真そのものは削除されません。お気に入り・タグ・フォルダの設定・表示位置は失われます。" +
-            "これらはバックアップから復元できます。"
+    @androidx.annotation.StringRes
+    val RESET_DESCRIPTION = R.string.database_reset_description
 
     /** 初期化後に表示する案内 */
-    const val RESET_DONE =
-        "画像の情報を作り直しました。一覧の表示まで少し時間がかかります。"
+    @androidx.annotation.StringRes
+    val RESET_DONE = R.string.database_reset_done
 }

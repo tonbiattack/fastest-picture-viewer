@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_tags の英語文言 (Issue #175)。
+  日本語は values-ja/strings_tags.xml に置く。
+-->
+<resources>
+
+    <string name="tags_edit_title">Edit tags</string>
+    <string name="tags_search_hint">Search or type a tag name</string>
+    <string name="tags_clear_input">Clear input</string>
+    <string name="tags_create_and_apply">Create \"%1$s\" and apply</string>
+    <string name="tags_no_match">No matching tags</string>
+    <string name="tags_bulk_apply_title">Apply tags to folders</string>
+    <string name="tags_bulk_target">Target: %1$d folders. Existing tags are kept and added to.</string>
+    <string name="tags_bulk_apply_count">Apply to %1$d</string>
+    <string name="tags_filter_title">Filter by tags</string>
+    <string name="tags_filter_search_hint">Search tag names</string>
+    <string name="tags_filter_any">Any (OR)</string>
+    <string name="tags_filter_all">All (AND)</string>
+    <string name="tags_empty_filter">No tags yet. Long-press a folder to add tags.</string>
+    <string name="tags_filter_clear">Clear filter</string>
+    <string name="tags_manage_title">Manage tags</string>
+    <string name="tags_empty">No tags yet</string>
+    <string name="tags_rename_title">Rename tag</string>
+    <string name="tags_delete_title">Delete tag</string>
+    <string name="tags_rename_action">Rename</string>
+    <string name="tags_delete_confirm">Delete \"%1$s\". It will also be removed from %2$d folders, but images are not deleted.</string>
+
+</resources>

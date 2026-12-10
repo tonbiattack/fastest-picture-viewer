@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- アプリ内ヘルプの文言 (Issue #127 / #175)。日本語は values-ja/strings_help.xml にある。 -->
+<resources>
+
+    <string name="help_intro">Pictobi is an image viewer for finding photos stored on your device by folder and viewing them right away. It never moves, deletes, or edits your photos.</string>
+
+    <!-- 操作ガイド -->
+    <string name="help_section_folders_title">Folder list</string>
+    <string name="help_section_folders_body">Shows the folder structure of your device as it is. Each folder shows a thumbnail, the number of photos, and when it was last updated.\n\n- Tap a folder to open its images\n- Long-press a folder for favorites, tag editing, and exclusion\n- Tap the magnifier at the top right to search folder names (case-insensitive)\n- Tap the star at the top right to show favorites only. While filtering, a bar with the count appears and you can clear the filter from there\n- Tap the refresh arrow at the top right to resync everything\n- Tap the button at the bottom right to jump back to the top</string>
+
+    <string name="help_section_grid_title">Image grid</string>
+    <string name="help_section_grid_body">Shows the images in a folder as thumbnails.\n\n- Tap an image to open the viewer\n- Tap the star at the top right of an image to add it to favorites\n- Tap the magnifier at the top right to search file names\n- Tap the star at the top right to show favorites only\n- Pinch with two fingers to temporarily change the number of columns (your settings do not change)\n- Drag the thin bar on the right edge to scroll quickly\n- In the menu, choose Name, Newest, or Oldest under Sort order\n- Per-folder sort order lets you give one folder a different order. This is handy when only certain folders should be sorted by date (other folders follow the global setting)\n- Turn off Resume last position to start at the top every time you open a folder</string>
+
+    <string name="help_section_viewer_title">Viewer</string>
+    <string name="help_section_viewer_body">- Swipe left or right to move to the previous or next image\n- Double-tap to zoom in. While zoomed, drag to move the image\n- Tap once to hide the top and bottom bars and see the image larger (tap again to bring them back)\n- Drag the scrubber at the bottom to jump anywhere in the folder\n- Tap the dice at the top right for a random jump\n- From the menu at the top right you can share, view image info, and move to the previous or next folder</string>
+
+    <string name="help_section_slideshow_title">Slideshow</string>
+    <string name="help_section_slideshow_body">Choose Slideshow from the viewer menu and images advance automatically at a fixed interval.\n\n- Choose an interval of 1, 2, 3, 5, 10, 15, or 30 seconds (the default is 3 seconds)\n- The interval you choose is kept for the next launch\n- After the last image it returns to the first (loop playback)\n- The control bar at the bottom has previous, pause, next, and exit\n- Tap the screen to show or hide the control bar\n- Sending the app to the background pauses it. It does not resume automatically when you come back</string>
+
+    <string name="help_section_tags_title">Organize with tags</string>
+    <string name="help_section_tags_body">Add tags to folders and filter across them.\n\n- Long-press a folder and choose Edit tags to add tags\n- Use Tag filter in the menu to combine several tags with any (OR) or all (AND)\n- Use Manage tags in the menu to rename or delete tags\n- Use Select multiple and add tags to apply tags to several search results at once</string>
+
+    <string name="help_section_favorites_title">Favorites and exclusions</string>
+    <string name="help_section_favorites_body">- Folder favorites: long-press a folder and choose Add to favorites\n- Image favorites: tap the star in the grid or viewer\n- Favorite images list: Favorite images in the menu\n- Excluded folders: long-press a folder and choose Exclude this folder. This only hides it from the list; photos are not deleted\n- To undo an exclusion: use Excluded folders in the menu</string>
+
+    <string name="help_section_display_title">Display settings</string>
+    <string name="help_section_display_body">In Display settings in the menu you can change the following.\n\n- Number of columns in the folder list (1 to 8)\n- Sort order of the folder list (last updated, recently viewed)\n- Whether to show the Resume card\n- Whether to show the Missing images notice\n\nChange the number of columns in the image grid (1 to 8) from the image list menu. Portrait and landscape are saved separately.\n\nIn both the folder list and the image grid you can pinch with two fingers to change columns. The number of columns is saved when you lift your fingers.</string>
+
+    <string name="help_section_backup_title">Backup and restore</string>
+    <string name="help_section_backup_body">You can export tags, favorites, excluded folders, and display settings to a JSON file. Photos themselves are not included because they can be regenerated.\n\n- Export: Backup in the menu, then Export backup\n- Restore: choose a JSON file with Restore from backup on the same screen\n- Restoring does not remove existing tags or favorites\n- To help you remember, the app gently reminds you when some time has passed since the last export\n\nExporting before changing devices or reinstalling is a good idea.</string>
+
+    <!-- よくある質問 -->
+    <string name="help_faq_missing_images_title">The Missing images notification appears</string>
+    <string name="help_faq_missing_images_body">This appears when registration data for images deleted from the device is left over. The photos themselves are not deleted.\n\n- Choose Clean up to remove only the leftover registration data\n- Swipe the banner sideways to hide it for this session (it appears again the next time you refresh manually)\n- If you do not want the notice at all, turn off Show Missing images notice in Display settings in the menu\n- Detection and cleanup still work after turning it off</string>
+
+    <string name="help_faq_permission_title">About photo access permission</string>
+    <string name="help_faq_permission_body">The app uses the Photos and videos permission to list and display photos.\n\n- It only reads photos. It does not delete, change, or send them anywhere\n- If you deny the permission, the list already loaded is still shown\n- On Android 14 and later you can allow Selected photos only. In that case only the selected photos are shown\n- You can change the permission from Settings, Apps, Pictobi, Permissions on your device</string>
+
+    <string name="help_faq_not_shown_title">Images do not appear</string>
+    <string name="help_faq_not_shown_body">Check the following in order.\n\n1. Is photo access allowed\n2. Run Settings, Storage, Rescan media on your device\n3. Restart the device\n4. Run Resync everything in the app menu\n\nIf nothing changes after scanning everything, the app shows a hint.</string>
+
+    <string name="help_faq_sd_card_title">Photos on an SD card</string>
+    <string name="help_faq_sd_card_body">Photos on an SD card also appear if the device recognizes the card.\n\n- With the card removed those photos are not shown\n- Clean up does not run while the card is removed, because photos could be lost\n- Put the card back in and run Resync everything to see them again</string>
+
+    <string name="help_faq_backup_caution_title">Backup cautions</string>
+    <string name="help_faq_backup_caution_body">- Backups do not include the photos themselves. Restoring does not bring photos back\n- If the destination already has tags or favorites they are added, not removed\n- If folders moved or were renamed, tags and favorites may not be linked\n- Image favorites can change identifier on each device, so they may not carry over\n- The exported JSON contains folder names and other data. Handle it with care</string>
+
+    <string name="help_faq_about_title">About this app</string>
+    <string name="help_faq_about_body">- It makes no network connections (it does not have the Internet permission)\n- There are no ads, analytics SDKs, or accounts\n- It cannot delete or edit photos. It is built for viewing\n- Videos are not supported</string>
+
+    <!-- 画面タイトル・見出し -->
+    <string name="help_guide_heading">How to use</string>
+    <string name="help_faq_heading">Frequently asked questions</string>
+
+</resources>

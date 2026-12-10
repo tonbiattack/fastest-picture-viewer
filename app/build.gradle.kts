@@ -78,7 +78,7 @@ android {
         // versionCode は major*10000 + minor*100 + patch で単調増加させる
         // （.github/workflows/release.yml と同じ計算式）。
         // リリース時は -Pfpv.versionCode=201 -Pfpv.versionName=0.2.1 のように上書きできる。
-        val defaultVersionName = "0.7.0"
+        val defaultVersionName = "0.8.0"
         versionName = (findProperty("fpv.versionName") as String?) ?: defaultVersionName
         versionCode = (findProperty("fpv.versionCode") as String?)?.toIntOrNull()
             ?: versionCodeOf(defaultVersionName)
@@ -157,6 +157,14 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+    }
+
+    // 翻訳の抜けや書式ミスをビルド時に検出する (Issue #175)
+    lint {
+        // 既定 (values) に無い翻訳キー・英語にしか無いキー・プレースホルダー不一致をエラーにする
+        error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatCount")
+        // 日付・数値のローカライズ漏れを警告に留めず検出対象にする
+        warning += listOf("SetTextI18n", "HardcodedText", "UnusedResources")
     }
 }
 

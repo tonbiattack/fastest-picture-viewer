@@ -18,8 +18,8 @@ enum class SlideshowInterval(val seconds: Int) {
     /** ミリ秒での間隔。タイマーに渡す */
     val millis: Long get() = seconds * 1_000L
 
-    /** 表示用のラベル */
-    val label: String get() = "${seconds}秒"
+    // 表示用のラベルは文字列リソース（複数形）で組み立てる (Issue #175)。
+    // 例: pluralStringResource(R.plurals.viewer_slideshow_interval_seconds, seconds, seconds)
 
     companion object {
         /** 初期値。Issue の要件どおり 3 秒 */

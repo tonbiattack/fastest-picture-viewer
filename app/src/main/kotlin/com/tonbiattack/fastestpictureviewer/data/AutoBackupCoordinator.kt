@@ -19,8 +19,8 @@ class AutoBackupInstallState(private val marker: File) {
     fun markInitialized() = writeState("done")
 
     private fun writeState(state: String) {
-        val dir = marker.parentFile ?: throw IOException("状態を保存できません")
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("状態を保存できません")
+        val dir = marker.parentFile ?: throw IOException("cannot persist auto-backup state")
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot persist auto-backup state")
         // noBackupFilesDir は端末移行時に引き継がれない。
         val temporary = File(dir, "${marker.name}.tmp")
         temporary.outputStream().use {
@@ -35,7 +35,7 @@ class AutoBackupInstallState(private val marker: File) {
             )
         } catch (e: Exception) {
             temporary.delete()
-            throw IOException("状態を保存できません", e)
+            throw IOException("cannot persist auto-backup state", e)
         }
     }
 }
@@ -124,7 +124,7 @@ class AutoBackupCoordinator(
     suspend fun saveNow(): AutoBackupStore.WriteResult = mutex.withLock {
         if (installState != null && (!initialized || !writable)) {
             return@withLock AutoBackupStore.WriteResult.Failed(
-                IOException("バックアップの初期化が完了していません")
+                IOException("auto-backup is not initialized")
             ).also(onSaved)
         }
         saveLocked()

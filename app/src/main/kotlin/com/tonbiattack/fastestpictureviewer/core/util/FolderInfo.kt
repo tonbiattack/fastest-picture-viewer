@@ -28,15 +28,17 @@ object FolderKeys {
 
 /**
  * RELATIVE_PATH の最終セグメントからフォルダ表示名を作る。
- * 例: "Pictures/vacation/" → "vacation"、空の場合はフォールバック名を返す。
+ * 例: "Pictures/vacation/" → "vacation"。
+ *
+ * ルート（セグメントが無い）の場合は空文字を返す (Issue #175)。
+ * 表示名「(ルートフォルダ)」は言語ごとに変わるため、表示側で
+ * `ui/common/folderNameLabel` を使って解決する。データ層は文言を持たない。
  */
 object FolderNames {
 
-    private const val FALLBACK_NAME = "(ルートフォルダ)"
-
     fun parse(relativePath: String): String {
         val segments = relativePath.split('/').filter { it.isNotBlank() }
-        return segments.lastOrNull() ?: FALLBACK_NAME
+        return segments.lastOrNull() ?: ""
     }
 
     /** フォルダ識別子 ("volume:relativePath") からフォルダ名を取り出す */

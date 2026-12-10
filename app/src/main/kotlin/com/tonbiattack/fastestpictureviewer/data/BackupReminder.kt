@@ -1,4 +1,6 @@
 package com.tonbiattack.fastestpictureviewer.data
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 
 /**
  * バックアップの書き出しを促すかどうかの判定 (Issue #108)。
@@ -55,12 +57,11 @@ object BackupReminder {
      * 日時を出すのは「一度でも書き出した」場合だけ。
      * 一度も書き出していない場合は、その旨を出す。
      */
-    fun message(status: BackupStatus, formattedLastExport: String?): String {
+    fun message(status: BackupStatus, formattedLastExport: String?): UserMessage {
         return if (status.hasExported && !formattedLastExport.isNullOrBlank()) {
-            "前回のバックアップ（$formattedLastExport）から時間が経っています。" +
-                "タグやお気に入りを書き出しておくと安心です。"
+            UserMessage.Text(R.string.reminder_with_previous, formattedLastExport)
         } else {
-            "タグやお気に入りをまだ書き出していません。端末の故障に備えて書き出しておくと安心です。"
+            UserMessage.Text(R.string.reminder_never)
         }
     }
 }

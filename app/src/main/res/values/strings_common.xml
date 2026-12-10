@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+  複数画面で共通に使う文言 (Issue #175)。
+
+  既定 (values) は英語。日本語は values-ja/strings_common.xml に置く。
+
+  画面固有の文言は strings_<機能>.xml に分けて追加する。
+
+-->
+
+<resources>
+
+
+    <!-- 汎用ボタン -->
+
+    <string name="common_ok">OK</string>
+
+    <string name="common_cancel">Cancel</string>
+
+    <string name="common_save">Save</string>
+
+    <string name="common_close">Close</string>
+
+    <string name="common_delete">Delete</string>
+
+    <string name="common_back">Back</string>
+
+    <string name="common_done">Done</string>
+
+
+    <!-- 汎用ラベル -->
+
+    <string name="common_search">Search</string>
+
+    <string name="common_settings">Settings</string>
+
+    <string name="common_help">Help</string>
+
+    <string name="common_retry">Retry</string>
+
+    <string name="common_loading">Loading…</string>
+
+    <string name="common_yesterday">Yesterday</string>
+
+    <string name="common_today">Today</string>
+
+
+    <string name="common_clear">Clear</string>
+
+    <!-- 複数画面で同じ意味で使うラベル -->
+
+    <string name="common_menu">Menu</string>
+
+    <string name="common_display_settings">Display settings</string>
+
+    <string name="common_favorites_only">Favorites only</string>
+
+    <string name="common_no_images">No images</string>
+
+    <string name="common_unknown">Unknown</string>
+
+    <string name="common_image_info">Image info</string>
+
+    <string name="common_share">Share</string>
+
+    <string name="common_previous_folder">Previous folder</string>
+
+    <string name="common_next_folder">Next folder</string>
+
+    <string name="common_random_jump">Random jump</string>
+
+    <string name="common_slideshow">Slideshow</string>
+
+    <string name="common_stop_slideshow">Stop slideshow</string>
+
+    <string name="common_favorite_add">Add to favorites</string>
+
+    <string name="common_favorite_remove">Remove from favorites</string>
+
+    <string name="common_search_close">Close search</string>
+
+    <string name="common_search_images">Search images</string>
+
+    <string name="common_search_filename">Search by file name</string>
+
+    <string name="common_show_all">Show all</string>
+
+    <string name="common_by_folder">By folder</string>
+
+    <string name="common_scroll_top">Back to top</string>
+
+
+    <!-- 件数（複数形は言語ごとに扱いが異なるため plurals で定義する） -->
+
+    <plurals name="common_image_count">
+
+        <item quantity="one">%1$d photo</item>
+
+        <item quantity="other">%1$d photos</item>
+
+    </plurals>
+
+
+    <plurals name="common_item_count">
+
+        <item quantity="one">%1$d item</item>
+
+        <item quantity="other">%1$d items</item>
+
+    </plurals>
+
+
+    <plurals name="common_folder_count">
+
+        <item quantity="one">%1$d folder</item>
+
+        <item quantity="other">%1$d folders</item>
+
+    </plurals>
+
+
+    <plurals name="common_day_count">
+
+        <item quantity="one">%1$d day</item>
+
+        <item quantity="other">%1$d days</item>
+
+    </plurals>
+
+
+    <string name="common_internal_storage">Internal storage</string>
+
+    <string name="common_path_root">(Root)</string>
+
+</resources>
+

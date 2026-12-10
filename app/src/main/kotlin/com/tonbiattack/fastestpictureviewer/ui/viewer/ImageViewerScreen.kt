@@ -78,6 +78,7 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.memory.MemoryCache
 import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.GalleryImageCacheKeys
 import com.tonbiattack.fastestpictureviewer.core.image.toViewerImageRequest
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
@@ -90,6 +91,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
 
 /**
  * 画像詳細画面。
@@ -318,7 +320,7 @@ fun ImageViewerScreen(
                         IconButton(onClick = closeViewer) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "戻る"
+                                contentDescription = stringResource(R.string.common_back)
                             )
                         }
                     },
@@ -333,9 +335,9 @@ fun ImageViewerScreen(
                                 Icon(
                                     Icons.Filled.Star,
                                     contentDescription = if (isFavorite) {
-                                        "画像のお気に入りから解除"
+                                        stringResource(R.string.common_favorite_remove)
                                     } else {
-                                        "画像のお気に入りに追加"
+                                        stringResource(R.string.common_favorite_add)
                                     },
                                     tint = if (isFavorite) {
                                         Color(0xFFFFC107)
@@ -357,13 +359,13 @@ fun ImageViewerScreen(
                                 ) {
                                     Icon(
                                         painterResource(R.drawable.ic_dice),
-                                        contentDescription = "ランダムジャンプ"
+                                        contentDescription = stringResource(R.string.common_random_jump)
                                     )
                                 }
                             }
                             Box {
                                 IconButton(onClick = { menuExpanded = true }) {
-                                    Icon(Icons.Filled.MoreVert, contentDescription = "メニュー")
+                                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.common_menu))
                                 }
                                 DropdownMenu(
                                     expanded = menuExpanded,
@@ -375,9 +377,9 @@ fun ImageViewerScreen(
                                             text = {
                                                 Text(
                                                     if (slideshowActive) {
-                                                        "スライドショーを停止"
+                                                        stringResource(R.string.common_stop_slideshow)
                                                     } else {
-                                                        "スライドショー"
+                                                        stringResource(R.string.common_slideshow)
                                                     }
                                                 )
                                             },
@@ -392,14 +394,14 @@ fun ImageViewerScreen(
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("共有") },
+                                        text = { Text(stringResource(R.string.common_share)) },
                                         onClick = {
                                             menuExpanded = false
                                             shareImage(context, currentImage)
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("画像情報") },
+                                        text = { Text(stringResource(R.string.common_image_info)) },
                                         onClick = {
                                             menuExpanded = false
                                             showInfo = true
@@ -408,7 +410,7 @@ fun ImageViewerScreen(
                                     // 前後のフォルダへ移動 (Issue #57)。一覧の並び順・絞り込みを引き継ぐ
                                     if (adjacent.hasPrevious) {
                                         DropdownMenuItem(
-                                            text = { Text("前のフォルダへ") },
+                                            text = { Text(stringResource(R.string.common_previous_folder)) },
                                             onClick = {
                                                 menuExpanded = false
                                                 adjacent.previous?.let { target ->
@@ -419,7 +421,7 @@ fun ImageViewerScreen(
                                     }
                                     if (adjacent.hasNext) {
                                         DropdownMenuItem(
-                                            text = { Text("次のフォルダへ") },
+                                            text = { Text(stringResource(R.string.common_next_folder)) },
                                             onClick = {
                                                 menuExpanded = false
                                                 adjacent.next?.let { target ->
@@ -438,7 +440,7 @@ fun ImageViewerScreen(
     ) { padding ->
         if (state.images.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("画像がありません", textAlign = TextAlign.Center)
+                Text(stringResource(R.string.common_no_images), textAlign = TextAlign.Center)
             }
         } else {
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -537,6 +539,8 @@ private fun ViewerScrubber(
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit
 ) {
+    // semantics ラムダの中では stringResource を呼べないため、ここで読む (Issue #175)
+    val scrubberDescription = stringResource(R.string.viewer_page_scrubber)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -567,10 +571,10 @@ private fun ViewerScrubber(
             valueRange = 0f..(pageCount - 1).toFloat(),
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = "ページスクラバー" }
+                .semantics { contentDescription = scrubberDescription }
         )
         Text(
-            text = if (isScrubbing) "離すとこのページへ移動" else "ドラッグでページ移動",
+            text = if (isScrubbing) stringResource(R.string.viewer_scrub_release) else stringResource(R.string.viewer_scrub_drag),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -587,26 +591,32 @@ private fun ImageInfoSheet(image: ImageItem, onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
         ) {
-            Text("画像情報", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.common_image_info), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
-            InfoRow("ファイル名", image.displayName)
-            InfoRow("フォルダ", image.folderName)
-            InfoRow("パス", "${image.volumeName}:${image.relativePath}")
-            InfoRow("更新日時", formatDate(image.dateModifiedSec))
-            InfoRow("サイズ", formatBytes(image.size))
+            InfoRow(stringResource(R.string.viewer_filename), image.displayName)
+            InfoRow(stringResource(R.string.viewer_folder), folderNameLabel(image.folderName))
+            InfoRow(stringResource(R.string.viewer_path), "${image.volumeName}:${image.relativePath}")
             InfoRow(
-                "解像度",
+                stringResource(R.string.viewer_modified),
+                formatDate(LocalContext.current, image.dateModifiedSec)
+            )
+            InfoRow(
+                stringResource(R.string.viewer_size),
+                formatBytes(LocalContext.current, image.size)
+            )
+            InfoRow(
+                stringResource(R.string.viewer_resolution),
                 if (image.width != null && image.height != null) {
                     "${image.width} × ${image.height}"
                 } else {
-                    "不明"
+                    stringResource(R.string.common_unknown)
                 }
             )
-            InfoRow("MIME", image.mimeType.orEmpty().ifBlank { "不明" })
+            InfoRow("MIME", image.mimeType.orEmpty().ifBlank { stringResource(R.string.common_unknown) })
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         }
     }
 }
@@ -755,27 +765,31 @@ private fun shareImage(context: Context, image: ImageItem) {
         putExtra(Intent.EXTRA_STREAM, image.uri.toUri())
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(send, "画像を共有").apply {
+    val chooser = Intent.createChooser(send, context.getString(R.string.viewer_share_image)).apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(chooser) }
         .onFailure {
             Toast.makeText(
                 context,
-                "共有できるアプリが見つかりません",
+                context.getString(R.string.viewer_share_no_app),
                 Toast.LENGTH_SHORT
             ).show()
         }
 }
 
-private fun formatDate(epochSeconds: Long): String {
-    if (epochSeconds <= 0) return "不明"
-    val formatter = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
+private fun formatDate(context: Context, epochSeconds: Long): String {
+    if (epochSeconds <= 0) return context.getString(R.string.common_unknown)
+    // 端末のロケールに合わせた表記にする (Issue #175)
+    val formatter = java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.MEDIUM,
+        java.text.DateFormat.SHORT
+    )
     return formatter.format(Date(epochSeconds * 1000))
 }
 
-private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0) return "不明"
+private fun formatBytes(context: Context, bytes: Long): String {
+    if (bytes <= 0) return context.getString(R.string.common_unknown)
     val kb = bytes / 1024.0
     val mb = kb / 1024.0
     return if (mb >= 1.0) {

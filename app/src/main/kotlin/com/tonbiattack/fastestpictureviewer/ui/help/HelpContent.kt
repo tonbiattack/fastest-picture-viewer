@@ -1,10 +1,16 @@
 package com.tonbiattack.fastestpictureviewer.ui.help
 
+import androidx.annotation.StringRes
+import com.tonbiattack.fastestpictureviewer.R
+
 /**
  * アプリ内ヘルプの内容 (Issue #127)。
  *
  * 画面に出す文章をここに集約する。UI と分けることで、
  * 文言だけをテストで確認でき、実装済み機能との食い違いに気づける。
+ *
+ * 文言は文字列リソース ID で持つ (Issue #175)。実際の文章は
+ * `res/values/strings_help.xml`（英語）と `res/values-ja/strings_help.xml`（日本語）にある。
  *
  * **記述は実装済みの機能に限る。** 未実装の機能を書かない。
  */
@@ -12,193 +18,80 @@ object HelpContent {
 
     /** 1 つの見出しと本文 */
     data class Section(
-        val title: String,
-        val body: String,
+        @param:StringRes val titleRes: Int,
+        @param:StringRes val bodyRes: Int,
         /** 折りたたみの初期状態。よく使う項目は開いておく */
         val initiallyExpanded: Boolean = false
     )
 
     /** 画面冒頭の説明 */
-    const val INTRO: String =
-        "Pictobi は、端末に保存した写真を「フォルダから探して、すぐ見る」ための画像ビューアです。" +
-            "写真そのものを移動・削除・編集することはありません。"
+    @StringRes
+    val INTRO: Int = R.string.help_intro
 
     /** 操作ガイドの各節 */
     val SECTIONS: List<Section> = listOf(
         Section(
-            title = "フォルダ一覧",
-            body = """
-                端末のフォルダ構成をそのまま一覧にします。各フォルダには代表サムネイル・枚数・更新日時が出ます。
-
-                ・フォルダをタップすると、そのフォルダの画像一覧を開きます
-                ・フォルダを長押しすると、お気に入り・タグ編集・除外のメニューが出ます
-                ・右上の虫めがねでフォルダ名を検索します（大文字小文字は区別しません）
-                ・右上の星で「お気に入りのみ表示」を切り替えます。絞り込み中は件数付きのバーが出て、そこから解除できます
-                ・右上の回転矢印で全件を再同期します
-                ・右下のボタンで先頭へ戻ります
-            """.trimIndent(),
+            titleRes = R.string.help_section_folders_title,
+            bodyRes = R.string.help_section_folders_body,
             initiallyExpanded = true
         ),
         Section(
-            title = "画像一覧（グリッド）",
-            body = """
-                フォルダ内の画像をサムネイルで並べます。
-
-                ・画像をタップするとビューアが開きます
-                ・画像の右上の星で、その画像をお気に入りに登録できます
-                ・右上の虫めがねでファイル名を検索します
-                ・右上の星で「お気に入りのみ表示」を切り替えます
-                ・2 本指でつまむと列数を一時的に変えられます（設定は変わりません）
-                ・右端の細いバーをドラッグすると高速にスクロールできます
-                ・メニューの「表示設定」で、並び順を「名前順」「新しい順」「古い順」から選べます
-                ・「このフォルダの並び順」で、そのフォルダだけ別の並び順にできます。
-                  特定のフォルダだけ日付順にしたいときに便利です（他のフォルダは全体の設定に従います）
-                ・「前回の位置から表示」をオフにすると、フォルダを開くたびに先頭から表示します
-            """.trimIndent(),
+            titleRes = R.string.help_section_grid_title,
+            bodyRes = R.string.help_section_grid_body,
             initiallyExpanded = true
         ),
         Section(
-            title = "ビューア（画像を大きく見る）",
-            body = """
-                ・左右にスワイプすると前後の画像へ移動します
-                ・ダブルタップで拡大します。拡大中はドラッグで位置を動かせます
-                ・画面を 1 回タップすると、上部と下部の表示を隠して画像を大きく表示します（もう一度タップで戻ります）
-                ・下部のスクラバーをドラッグすると、フォルダ内の好きな位置へ移動できます
-                ・右上のサイコロでランダムジャンプします
-                ・右上のメニューから、共有・画像情報・前後のフォルダへの移動ができます
-            """.trimIndent(),
+            titleRes = R.string.help_section_viewer_title,
+            bodyRes = R.string.help_section_viewer_body,
             initiallyExpanded = true
         ),
         Section(
-            title = "スライドショー",
-            body = """
-                ビューアのメニューから「スライドショー」を選ぶと、一定間隔で画像が自動的に切り替わります。
-
-                ・間隔は 1 / 2 / 3 / 5 / 10 / 15 / 30 秒から選べます（初期値は 3 秒）
-                ・選んだ間隔は次回起動時も保持されます
-                ・最後の画像まで進むと先頭に戻ります（ループ再生）
-                ・画面下部の操作バーで、前へ・一時停止・次へ・終了ができます
-                ・画面をタップすると操作バーの表示/非表示を切り替えられます
-                ・アプリをバックグラウンドへ送ると一時停止します。復帰後は自動で再開しません
-            """.trimIndent()
+            titleRes = R.string.help_section_slideshow_title,
+            bodyRes = R.string.help_section_slideshow_body
         ),
         Section(
-            title = "タグで整理する",
-            body = """
-                フォルダにタグを付けて、横断的に絞り込めます。
-
-                ・フォルダを長押し →「タグを編集」でタグを付けます
-                ・メニューの「タグで絞り込み」で、複数のタグを「いずれか（OR）」「すべて（AND）」で組み合わせられます
-                ・メニューの「タグの管理」で、タグの名前変更・削除ができます
-                ・メニューの「複数選択してタグを一括付与」で、検索結果の複数フォルダへまとめて付けられます
-            """.trimIndent()
+            titleRes = R.string.help_section_tags_title,
+            bodyRes = R.string.help_section_tags_body
         ),
         Section(
-            title = "お気に入りと除外",
-            body = """
-                ・フォルダのお気に入り: フォルダを長押し →「お気に入りに追加」
-                ・画像のお気に入り: グリッドやビューアの星をタップ
-                ・お気に入り画像の一覧: メニューの「お気に入り画像」
-                ・除外フォルダ: フォルダを長押し →「このフォルダを除外」。一覧から隠れるだけで、写真は削除されません
-                ・除外の解除: メニューの「除外フォルダ」から行います
-            """.trimIndent()
+            titleRes = R.string.help_section_favorites_title,
+            bodyRes = R.string.help_section_favorites_body
         ),
         Section(
-            title = "表示設定",
-            body = """
-                メニューの「表示設定」で次を変更できます。
-
-                ・フォルダ一覧の列数（1〜8列）
-                ・フォルダ一覧の並び順（更新日時順 / 最近閲覧順）
-                ・「前回の続き」カードの表示
-                ・「見つからない画像」の通知の表示
-
-                画像一覧の列数（1〜8列）は、画像一覧のメニューから変更します。縦向きと横向きで別々に保存されます。
-
-                フォルダ一覧・画像一覧のどちらも、2本指のピンチで列数を変えられます。指を離した列数が保存されます。
-            """.trimIndent()
+            titleRes = R.string.help_section_display_title,
+            bodyRes = R.string.help_section_display_body
         ),
         Section(
-            title = "バックアップと復元",
-            body = """
-                タグ・お気に入り・除外フォルダ・表示設定を JSON ファイルへ書き出せます。
-                写真そのものは含まれません（再生成できるため）。
-
-                ・書き出し: メニューの「バックアップ」→「バックアップを書き出す」
-                ・復元: 同じ画面の「バックアップから復元」で JSON を選びます
-                ・復元しても既存のタグやお気に入りは消えません
-                ・書き出し忘れを防ぐため、前回の書き出しから日が経つと控えめに案内します
-
-                機種変更や再インストールの前に書き出しておくと安心です。
-            """.trimIndent()
+            titleRes = R.string.help_section_backup_title,
+            bodyRes = R.string.help_section_backup_body
         )
     )
 
     /** よくある質問 */
     val FAQ: List<Section> = listOf(
         Section(
-            title = "「見つからない画像」の通知が出る",
-            body = """
-                端末から削除された画像の登録情報が残っている場合に出ます。写真そのものは削除されません。
-
-                ・「整理する」で登録情報だけを片付けられます
-                ・バナーを横にスワイプすると、今回の表示だけを消せます（次に手動更新すると再び出ます）
-                ・通知自体が不要な場合は、メニューの「表示設定」で「『見つからない画像』の通知を表示」をオフにできます
-                ・オフにしても検出と整理の機能は使えます
-            """.trimIndent()
+            titleRes = R.string.help_faq_missing_images_title,
+            bodyRes = R.string.help_faq_missing_images_body
         ),
         Section(
-            title = "写真へのアクセス権限について",
-            body = """
-                写真を一覧・表示するために「写真と動画の閲覧」の権限を使います。
-
-                ・写真の読み取りのみで、削除・変更・外部への送信は行いません
-                ・権限を拒否しても、既に読み込んだ一覧は表示されます
-                ・Android 14 以降は「選択した写真のみ」を許可できます。その場合、選んだ写真だけが表示されます
-                ・権限は端末の「設定」→「アプリ」→「Pictobi」→「権限」から変更できます
-            """.trimIndent()
+            titleRes = R.string.help_faq_permission_title,
+            bodyRes = R.string.help_faq_permission_body
         ),
         Section(
-            title = "画像が表示されない",
-            body = """
-                次の順に確認してください。
-
-                1. 写真へのアクセス権限が許可されているか
-                2. 端末の「設定」→「ストレージ」→「メディアの再スキャン」を実行する
-                3. 端末を再起動する
-                4. アプリのメニューで「全件再同期」を実行する
-
-                全件を走査しても変化が無い場合は、アプリが案内を出します。
-            """.trimIndent()
+            titleRes = R.string.help_faq_not_shown_title,
+            bodyRes = R.string.help_faq_not_shown_body
         ),
         Section(
-            title = "SD カードの写真",
-            body = """
-                SD カード内の写真も、端末が認識していれば一覧に出ます。
-
-                ・SD カードを取り外した状態では、その写真は表示されません
-                ・取り外した状態で「整理」を行うと、写真を失うおそれがあるため実行しません
-                ・SD カードを戻してから「全件再同期」すると再び表示されます
-            """.trimIndent()
+            titleRes = R.string.help_faq_sd_card_title,
+            bodyRes = R.string.help_faq_sd_card_body
         ),
         Section(
-            title = "バックアップの注意",
-            body = """
-                ・バックアップに写真そのものは含まれません。復元しても写真は戻りません
-                ・復元先に既存のタグやお気に入りがある場合、消えずに追加されます
-                ・フォルダの場所や名前が変わっていると、タグやお気に入りが紐付かないことがあります
-                ・画像のお気に入りは端末ごとに識別子が変わるため、引き継げないことがあります
-                ・書き出した JSON にはフォルダ名などが含まれます。取り扱いにご注意ください
-            """.trimIndent()
+            titleRes = R.string.help_faq_backup_caution_title,
+            bodyRes = R.string.help_faq_backup_caution_body
         ),
         Section(
-            title = "アプリについて",
-            body = """
-                ・ネットワーク通信を行いません（インターネット権限を持っていません）
-                ・広告・解析 SDK・アカウント登録はありません
-                ・写真の削除・編集はできません。閲覧に特化しています
-                ・動画には対応していません
-            """.trimIndent()
+            titleRes = R.string.help_faq_about_title,
+            bodyRes = R.string.help_faq_about_body
         )
     )
 

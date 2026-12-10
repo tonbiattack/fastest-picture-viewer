@@ -56,9 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.toImageRequest
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
 import com.tonbiattack.fastestpictureviewer.ui.grid.ScrollPositionResolver
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
 /**
  * お気に入り画像の一覧画面。
@@ -93,7 +96,7 @@ fun FavoriteImagesScreen(
             TopAppBar(
                 title = {
                     Text(
-                        state.selectedFolderName ?: "お気に入り画像",
+                        state.selectedFolderName ?: stringResource(R.string.favorites_title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -104,7 +107,7 @@ fun FavoriteImagesScreen(
                             if (selected != null) viewModel.clearSelection() else onBack()
                         }
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
@@ -120,7 +123,7 @@ fun FavoriteImagesScreen(
                             }
                         ) {
                             Text(
-                                if (state.mode == FavoriteViewMode.FOLDERS) "全件表示" else "フォルダ別"
+                                if (state.mode == FavoriteViewMode.FOLDERS) stringResource(R.string.common_show_all) else stringResource(R.string.common_by_folder)
                             )
                         }
                     }
@@ -139,7 +142,7 @@ fun FavoriteImagesScreen(
                 )
 
                 state.groups.isEmpty() -> Text(
-                    "お気に入り画像がありません",
+                    stringResource(R.string.favorites_empty),
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -221,7 +224,7 @@ private fun FavoriteFolderCard(
             ) {
                 AsyncImage(
                     model = request,
-                    contentDescription = group.folderName,
+                    contentDescription = folderNameLabel(group.folderName),
                     contentScale = ContentScale.Crop,
                     error = painterResource(R.drawable.ic_broken_image),
                     modifier = Modifier.fillMaxSize()
@@ -229,13 +232,13 @@ private fun FavoriteFolderCard(
             }
             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(
-                    group.folderName,
+                    folderNameLabel(group.folderName),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${group.imageCount} 枚",
+                    pluralStringResource(R.plurals.common_image_count, group.imageCount, group.imageCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -314,14 +317,14 @@ private fun FavoriteAllGrid(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        group.folderName,
+                        folderNameLabel(group.folderName),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        "${group.imageCount} 枚",
+                        pluralStringResource(R.plurals.common_image_count, group.imageCount, group.imageCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -422,7 +425,7 @@ private fun FavoriteImageCell(
             ) {
                 Icon(
                     Icons.Filled.Star,
-                    contentDescription = "画像のお気に入りから解除",
+                    contentDescription = stringResource(R.string.common_favorite_remove),
                     tint = Color(0xFFFFC107),
                     modifier = Modifier.size(17.dp)
                 )

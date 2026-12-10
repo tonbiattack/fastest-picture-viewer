@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  アプリ名は翻訳しない（ブランド名）。日本語ロケールでも同じ値を返すため、
+  未翻訳の検出 (scripts/check-i18n.py) にかからないよう明示的に置く。
+-->
+<resources>
+    <string name="app_name">Pictobi</string>
+</resources>

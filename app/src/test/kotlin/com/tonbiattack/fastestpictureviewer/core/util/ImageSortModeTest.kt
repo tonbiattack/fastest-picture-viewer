@@ -1,6 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.core.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
@@ -39,16 +40,17 @@ class ImageSortModeTest {
     }
 
     @Test
-    fun `ラベルは日本語`() {
-        assertEquals("名前順", ImageSortMode.NAME.label)
-        assertEquals("新しい順", ImageSortMode.DATE_NEWEST.label)
-        assertEquals("古い順", ImageSortMode.DATE_OLDEST.label)
+    fun `ラベルの文字列リソースが用意されている`() {
+        // Issue #175 でラベルを文字列リソース化した。0 (未定義) を指していないこと
+        ImageSortMode.ALL.forEach { mode ->
+            assertNotEquals("$mode の labelRes が未定義", 0, mode.labelRes)
+        }
     }
 
     @Test
-    fun `ラベルが重複しない`() {
+    fun `ラベルの文字列リソースが重複しない`() {
         // 選択肢として並べるため、同じ表示名があると選び分けられない
-        val labels = ImageSortMode.ALL.map { it.label }
+        val labels = ImageSortMode.ALL.map { it.labelRes }
 
         assertEquals(labels.size, labels.toSet().size)
     }

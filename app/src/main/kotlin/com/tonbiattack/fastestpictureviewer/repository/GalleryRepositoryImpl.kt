@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 
 /**
  * [GalleryRepository] の実装。
@@ -556,8 +558,8 @@ class GalleryRepositoryImpl(
                 )
             ) {
                 is StaleMediaCleanup.Decision.Rejected -> {
-                    Log.i("FPV-Perf", "stale cleanup rejected: ${decision.reason}")
-                    StaleCleanupResult(0, 0, 0, rejectedReason = decision.reason)
+                    Log.i("FPV-Perf", "stale cleanup rejected")
+                    StaleCleanupResult(0, 0, 0, rejectedMessage = decision.message)
                 }
 
                 is StaleMediaCleanup.Decision.Allowed -> {
@@ -836,7 +838,7 @@ class GalleryRepositoryImpl(
         _syncStatus.value = SyncStatus(
             isRunning = true,
             isInitialScan = isEmpty,
-            errorMessage = null
+            syncMessage = null
         )
 
         var added = 0
@@ -989,11 +991,17 @@ class GalleryRepositoryImpl(
             )
         }
 
-        val message = when {
+        // 文言は表示側の言語で解決する (Issue #175)
+        val message: UserMessage? = when {
             failedVolumes.isNotEmpty() ->
-                "ストレージ ${failedVolumes.size} 件の更新を確認できませんでした（キャッシュは維持されています）"
+                UserMessage.Text(
+                    R.string.sync_volume_unverified,
+                    listOf(failedVolumes.size)
+                )
             skippedDeletions.isNotEmpty() ->
-                skippedDeletions.joinToString(" ") { DeletionGuard.message(it) }
+                UserMessage.Group(
+                    skippedDeletions.map { UserMessage.Text(DeletionGuard.messageRes(it)) }
+                )
             else -> null
         }
 
@@ -1016,7 +1024,7 @@ class GalleryRepositoryImpl(
             isRunning = false,
             isInitialScan = false,
             failedVolumeCount = failedVolumes.size,
-            errorMessage = message,
+            syncMessage = message,
             addedCount = added,
             removedCount = removed,
             wasFullScan = isFull

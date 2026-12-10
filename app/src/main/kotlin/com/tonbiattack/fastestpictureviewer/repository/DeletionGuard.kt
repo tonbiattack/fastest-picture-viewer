@@ -1,4 +1,5 @@
 package com.tonbiattack.fastestpictureviewer.repository
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 全件走査の結果から、削除を実行してよいかを判定する (Issue #92)。
@@ -74,13 +75,14 @@ object DeletionGuard {
         return Decision.Allowed
     }
 
-    /** 見送った理由を利用者向けの文にする。フォルダ名・ファイル名は含めない */
-    fun message(reason: Reason): String = when (reason) {
-        Reason.EMPTY_SCAN ->
-            "写真の一覧を取得できなかったため、削除の反映を見送りました。"
-        Reason.VOLUME_UNREADABLE ->
-            "ストレージを読み取れないため、削除の反映を見送りました。"
-        Reason.TOO_LARGE_RATIO ->
-            "削除される件数が多いため、確認のうえ反映を見送りました。"
+    /**
+     * 見送った理由を利用者向けの文言リソースで返す。フォルダ名・ファイル名は含めない。
+     * 表示側で現在の言語に解決する (Issue #175)。
+     */
+    @androidx.annotation.StringRes
+    fun messageRes(reason: Reason): Int = when (reason) {
+        Reason.EMPTY_SCAN -> R.string.deletion_skipped_empty_scan
+        Reason.VOLUME_UNREADABLE -> R.string.deletion_skipped_volume
+        Reason.TOO_LARGE_RATIO -> R.string.deletion_skipped_too_large
     }
 }

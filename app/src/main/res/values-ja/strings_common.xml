@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+  複数画面で共通に使う文言の日本語版 (Issue #175)。
+
+  日本語には単数・複数の区別が無いため、plurals は other のみ定義する。
+
+-->
+
+<resources>
+
+
+    <!-- 汎用ボタン -->
+
+    <string name="common_ok">OK</string>
+
+    <string name="common_cancel">キャンセル</string>
+
+    <string name="common_save">保存</string>
+
+    <string name="common_close">閉じる</string>
+
+    <string name="common_delete">削除</string>
+
+    <string name="common_back">戻る</string>
+
+    <string name="common_done">完了</string>
+
+
+    <!-- 汎用ラベル -->
+
+    <string name="common_search">検索</string>
+
+    <string name="common_settings">設定</string>
+
+    <string name="common_help">ヘルプ</string>
+
+    <string name="common_retry">再試行</string>
+
+    <string name="common_loading">読み込み中…</string>
+
+    <string name="common_yesterday">昨日</string>
+
+    <string name="common_today">今日</string>
+
+
+    <string name="common_clear">解除</string>
+
+    <!-- 複数画面で同じ意味で使うラベル -->
+
+    <string name="common_menu">メニュー</string>
+
+    <string name="common_display_settings">表示設定</string>
+
+    <string name="common_favorites_only">お気に入りのみ表示</string>
+
+    <string name="common_no_images">画像がありません</string>
+
+    <string name="common_unknown">不明</string>
+
+    <string name="common_image_info">画像情報</string>
+
+    <string name="common_share">共有</string>
+
+    <string name="common_previous_folder">前のフォルダへ</string>
+
+    <string name="common_next_folder">次のフォルダへ</string>
+
+    <string name="common_random_jump">ランダムジャンプ</string>
+
+    <string name="common_slideshow">スライドショー</string>
+
+    <string name="common_stop_slideshow">スライドショーを停止</string>
+
+    <string name="common_favorite_add">画像のお気に入りに追加</string>
+
+    <string name="common_favorite_remove">画像のお気に入りから解除</string>
+
+    <string name="common_search_close">検索を閉じる</string>
+
+    <string name="common_search_images">画像を検索</string>
+
+    <string name="common_search_filename">ファイル名で検索</string>
+
+    <string name="common_show_all">全件表示</string>
+
+    <string name="common_by_folder">フォルダ別</string>
+
+    <string name="common_scroll_top">先頭へ戻る</string>
+
+
+    <!-- 件数 -->
+
+    <plurals name="common_image_count">
+
+        <item quantity="other">%1$d 枚</item>
+
+    </plurals>
+
+
+    <plurals name="common_item_count">
+
+        <item quantity="other">%1$d 件</item>
+
+    </plurals>
+
+
+    <plurals name="common_folder_count">
+
+        <item quantity="other">%1$d フォルダ</item>
+
+    </plurals>
+
+
+    <plurals name="common_day_count">
+
+        <item quantity="other">%1$d 日</item>
+
+    </plurals>
+
+
+    <string name="common_internal_storage">内部ストレージ</string>
+
+    <string name="common_path_root">(ルート)</string>
+
+</resources>
+

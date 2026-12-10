@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_backup の日本語文言 (Issue #175)。
+-->
+<resources>
+
+    <string name="backup_title">バックアップ</string>
+    <string name="backup_import_confirm_title">バックアップを取り込みますか？</string>
+    <string name="backup_exported_at">書き出し日時（記録値）: %1$s</string>
+    <string name="backup_import_merge_note">お気に入り・タグ・除外フォルダは、いまのデータを消さずに追加します。</string>
+    <string name="backup_import_overwrite_note">表示設定は、いまの設定をバックアップの値で上書きします。</string>
+    <string name="backup_import_scope_note">画像そのもの・閲覧履歴・サムネイルは対象外です（復元されません）。</string>
+    <string name="backup_summary_tags">タグ: %1$d 件</string>
+    <string name="backup_summary_folder_tags">フォルダのタグ: %1$d 件</string>
+    <string name="backup_summary_folder_favorites">フォルダお気に入り: %1$d 件</string>
+    <string name="backup_summary_image_favorites">画像お気に入り: %1$d 件</string>
+    <string name="backup_summary_excluded">除外フォルダ: %1$d 件</string>
+    <string name="backup_import_action">取り込む</string>
+    <string name="backup_description">タグ・お気に入り・除外フォルダ・表示設定をファイルに保存します。</string>
+    <string name="backup_tip">端末の故障や買い替えに備えて、ときどき書き出しておいてください。</string>
+    <string name="backup_scope_note">画像そのものは含まれません（再生成できます）。</string>
+    <string name="backup_export_heading">書き出す</string>
+    <string name="backup_export_description">保存先を選んで JSON ファイルを書き出します。</string>
+    <string name="backup_export_action">バックアップを書き出す</string>
+    <string name="backup_restore_heading">復元する</string>
+    <string name="backup_restore_description">書き出した JSON を選び、内容を確認してから取り込みます。</string>
+    <string name="backup_restore_keep_note">既存のタグやお気に入りは消えません。</string>
+    <string name="backup_restore_action">バックアップから復元</string>
+    <string name="backup_restore_warning_folder">注意: 復元しても、フォルダの場所や名前が変わっている場合は紐付きません。</string>
+    <string name="backup_restore_warning_uri">画像のお気に入りは端末ごとに URI が変わるため、引き継げないことがあります。</string>
+
+</resources>

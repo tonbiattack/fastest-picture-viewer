@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -21,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tonbiattack.fastestpictureviewer.AppContainer
+import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.permission.MediaAccessLevel
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.ui.backup.BackupScreen
@@ -52,18 +54,15 @@ private const val KEY_RESUME_INDEX = "resumeIndex"
 internal fun InitialBackupPrompt(onSkip: () -> Unit, onChooseBackup: () -> Unit) {
     AlertDialog(
         onDismissRequest = onSkip,
-        title = { Text("バックアップから復元しますか？") },
+        title = { Text(stringResource(R.string.restore_prompt_title)) },
         text = {
-            Text(
-                "以前書き出したバックアップがある場合は、ファイルを選んで内容を確認してから復元できます。" +
-                    "この時点では設定やデータは変更されません。バックアップは後からメニューでも選べます。"
-            )
+            Text(stringResource(R.string.restore_prompt_message))
         },
         confirmButton = {
-            TextButton(onClick = onChooseBackup) { Text("バックアップを選ぶ") }
+            TextButton(onClick = onChooseBackup) { Text(stringResource(R.string.restore_prompt_select)) }
         },
         dismissButton = {
-            TextButton(onClick = onSkip) { Text("あとで") }
+            TextButton(onClick = onSkip) { Text(stringResource(R.string.restore_prompt_later)) }
         }
     )
 }

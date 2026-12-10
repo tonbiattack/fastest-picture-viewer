@@ -52,6 +52,10 @@ jobs:
           restore-keys: |
             robolectric-${{ runner.os }}-
 
+      # 文字列リソースの翻訳漏れ・余剰キー・既定側への日本語混入・書式指定子の不一致を検査する (Issue #175)
+      - name: Check i18n resources
+        run: python3 scripts/check-i18n.py
+
       # 依存取得の一時的な失敗で赤にならないよう、失敗時だけ 1 回再試行する。
       # 本物のテスト失敗でも 2 回目も失敗するので、結果は変わらない。
       - name: Unit tests

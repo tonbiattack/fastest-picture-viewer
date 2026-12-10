@@ -101,7 +101,7 @@ object BackupJson {
         val root = try {
             JSONObject(text)
         } catch (e: JSONException) {
-            throw BackupError.InvalidJson(e.message ?: "JSON の解析に失敗しました")
+            throw BackupError.InvalidJson(e.message ?: "failed to parse backup JSON")
         }
 
         val version = root.optInt("version", -1)
