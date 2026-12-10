@@ -135,7 +135,7 @@ class GalleryRepositoryStaleCleanupTest {
 
         // 何も消さず、理由を返す
         assertEquals(0, result.folderCount)
-        assertNotNull(result.rejectedReason)
+        assertNotNull(result.rejectedMessage)
         assertEquals(2L, db.imageItemDao().count())
         assertEquals(2L, db.imageItemDao().countUnreadable())
     }

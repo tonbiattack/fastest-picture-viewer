@@ -15,9 +15,9 @@ class FolderInfoTest {
     }
 
     @Test
-    fun `空の相対パスはフォールバック名を返す`() {
-        val name = FolderNames.parse("")
-        assertTrue(name.isNotBlank())
+    fun `空の相対パスは空文字を返す`() {
+        // ルートフォルダの表示名は UI 側で解決する (Issue #175)
+        assertEquals("", FolderNames.parse(""))
     }
 
     @Test
@@ -36,9 +36,9 @@ class FolderInfoTest {
     }
 
     @Test
-    fun `相対パスが空のフォルダキーでもフォルダ名を復元できる`() {
+    fun `相対パスが空のフォルダキーでは空文字を返す`() {
+        // ルートフォルダの表示名は UI 側で解決する (Issue #175)
         val key = FolderKeys.create("sdcard", "")
-        val name = FolderNames.fromFolderKey(key)
-        assertTrue(name.isNotBlank())
+        assertEquals("", FolderNames.fromFolderKey(key))
     }
 }

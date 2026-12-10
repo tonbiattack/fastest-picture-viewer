@@ -1,5 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.ui.folder
 
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
+import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.util.FolderKeys
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
@@ -405,12 +407,14 @@ class FolderListViewModelTest {
         repo.statusFlow.value = SyncStatus(
             isRunning = false,
             failedVolumeCount = 1,
-            errorMessage = "ストレージ 1 件の更新を確認できませんでした"
+            syncMessage = UserMessage.Text(R.string.sync_volume_unverified, 1)
         )
         advanceUntilIdle()
 
         val state = vm.uiState.value
-        assertEquals("ストレージ 1 件の更新を確認できませんでした", state.errorMessage)
+        val message = state.errorMessage as UserMessage.Text
+        assertEquals(R.string.sync_volume_unverified, message.resId)
+        assertEquals("件数が渡されていること", 1, message.args.first())
         assertEquals(1, state.folders.size)
     }
 

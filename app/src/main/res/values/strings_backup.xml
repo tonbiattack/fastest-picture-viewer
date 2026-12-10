@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_backup の英語文言 (Issue #175)。
+  日本語は values-ja/strings_backup.xml に置く。
+-->
+<resources>
+
+    <string name="backup_title">Backup</string>
+    <string name="backup_import_confirm_title">Import this backup?</string>
+    <string name="backup_exported_at">Exported at (recorded): %1$s</string>
+    <string name="backup_import_merge_note">Favorites, tags and excluded folders are added to the current data without deleting anything.</string>
+    <string name="backup_import_overwrite_note">Display settings are overwritten with the backup values.</string>
+    <string name="backup_import_scope_note">Images themselves, view history and thumbnails are not included and are not restored.</string>
+    <string name="backup_summary_tags">Tags: %1$d</string>
+    <string name="backup_summary_folder_tags">Folder tags: %1$d</string>
+    <string name="backup_summary_folder_favorites">Favorite folders: %1$d</string>
+    <string name="backup_summary_image_favorites">Favorite images: %1$d</string>
+    <string name="backup_summary_excluded">Excluded folders: %1$d</string>
+    <string name="backup_import_action">Import</string>
+    <string name="backup_description">Saves tags, favorites, excluded folders and display settings to a file.</string>
+    <string name="backup_tip">Export once in a while in case your device fails or you change phones.</string>
+    <string name="backup_scope_note">Images themselves are not included (they can be regenerated).</string>
+    <string name="backup_export_heading">Export</string>
+    <string name="backup_export_description">Choose a destination and export a JSON file.</string>
+    <string name="backup_export_action">Export backup</string>
+    <string name="backup_restore_heading">Restore</string>
+    <string name="backup_restore_description">Choose an exported JSON file, review the contents, then import.</string>
+    <string name="backup_restore_keep_note">Existing tags and favorites are not deleted.</string>
+    <string name="backup_restore_action">Restore from backup</string>
+    <string name="backup_restore_warning_folder">Note: after restoring, links may break if folders moved or were renamed.</string>
+    <string name="backup_restore_warning_uri">Favorite images may not carry over because image URIs differ per device.</string>
+
+</resources>

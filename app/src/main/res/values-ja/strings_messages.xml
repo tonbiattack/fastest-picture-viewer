@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面に出すメッセージ類の日本語版 (Issue #175)。
+  日本語は単数・複数の区別が無いため、plurals は other のみ定義する。
+-->
+<resources>
+
+    <!-- 同期・削除反映の見送り -->
+    <string name="sync_volume_unverified">ストレージ %1$d 件の更新を確認できませんでした（キャッシュは維持されています）</string>
+    <string name="deletion_skipped_empty_scan">写真の一覧を取得できなかったため、削除の反映を見送りました。</string>
+    <string name="deletion_skipped_volume">ストレージを読み取れないため、削除の反映を見送りました。</string>
+    <string name="deletion_skipped_too_large">削除される件数が多いため、確認のうえ反映を見送りました。</string>
+
+    <!-- 実体の無い行の整理 -->
+    <string name="cleanup_failed">整理に失敗しました</string>
+    <string name="cleanup_none">整理する対象はありませんでした</string>
+    <plurals name="cleanup_done">
+        <item quantity="other">%1$d 枚の情報を整理しました</item>
+    </plurals>
+    <string name="cleanup_no_candidates">整理する対象がありません</string>
+    <string name="cleanup_no_storage">対象のストレージが見つかりません。SD カードが外れていないか確認してください</string>
+    <string name="cleanup_no_storage_skipped">対象のストレージが見つかりません。SD カードが外れていないか確認してください（%1$d 件を保留）</string>
+    <string name="cleanup_too_many">対象が多すぎるため中止しました（%1$d/%2$d フォルダ）。SD カードや権限の状態を確認してください</string>
+
+    <!-- メディア再スキャンの案内 -->
+    <string name="rescan_hint_message">新しい写真が見つかりませんでした。端末のメディア情報が更新されていない可能性があります。端末を再起動するか、しばらく待ってからもう一度お試しください。</string>
+    <string name="rescan_hint_detail">設定 → ストレージ → メディアの再スキャン、または端末の再起動で改善することがあります。</string>
+
+    <!-- バックアップの書き出し忘れ防止 -->
+    <string name="reminder_with_previous">前回のバックアップ（%1$s）から時間が経っています。タグやお気に入りを書き出しておくと安心です。</string>
+    <string name="reminder_never">タグやお気に入りをまだ書き出していません。端末の故障に備えて書き出しておくと安心です。</string>
+
+
+    <!-- フォルダ名の補完 -->
+    <string name="root_folder">(ルートフォルダ)</string>
+
+    <!-- 部品 -->
+    <string name="favorites_filter_active">お気に入りのみ表示中（%1$d 件）</string>
+    <string name="search_clear">検索をクリア</string>
+    <string name="fast_scroll">高速スクロール</string>
+
+    <!-- データベースの初期化 (Issue #20) -->
+    <string name="database_reset_description">写真そのものは削除されません。お気に入り・タグ・フォルダの設定・表示位置は失われます。これらはバックアップから復元できます。</string>
+    <string name="database_reset_done">画像の情報を作り直しました。一覧の表示まで少し時間がかかります。</string>
+
+    <string name="backup_auto_missing">自動バックアップの控え: まだ作成されていません</string>
+    <string name="backup_auto_status">自動バックアップの控え: %1$d KB（%2$s 更新）</string>
+    <string name="backup_auto_status_unknown">自動バックアップの控え: %1$d KB（更新日時不明）</string>
+    <string name="backup_last_export">最終書き出し: %1$s</string>
+    <string name="backup_never_exported">まだ書き出していません</string>
+    <string name="backup_export_done">書き出しました（タグ %1$d / 紐付け %2$d / お気に入り %3$d / 除外 %4$d）</string>
+    <string name="backup_open_failed">ファイルを開けませんでした。選んだファイルが移動・削除されたか、このアプリに読み取りの許可がない可能性があります。別のファイルを選び直してください。</string>
+    <string name="backup_result_tags">タグ: 新規 %1$d 件 / 既存 %2$d 件</string>
+    <string name="backup_result_folder_tags">フォルダのタグ: %1$d 件を追加</string>
+    <string name="backup_result_favorite_folders">フォルダお気に入り: %1$d 件を追加</string>
+    <string name="backup_result_favorite_images">画像お気に入り: %1$d 件を追加</string>
+    <string name="backup_result_excluded">除外フォルダ: %1$d 件を追加</string>
+    <string name="backup_result_skipped">タグが見つからず飛ばした項目: %1$d 件</string>
+    <string name="backup_result_no_change">追加された項目はありません（すでに取り込み済みです）</string>
+    <string name="backup_settings_folder_latest">フォルダ一覧: %1$d 列 / 並び順: 更新日時順</string>
+    <string name="backup_settings_folder_recent">フォルダ一覧: %1$d 列 / 並び順: 最近閲覧順</string>
+    <string name="backup_settings_images">画像一覧: 縦 %1$d 列・横 %2$d 列</string>
+    <string name="backup_settings_resume_shown">「前回の続き」: 表示する</string>
+    <string name="backup_settings_resume_hidden">「前回の続き」: 表示しない</string>
+    <string name="backup_too_large_mib">ファイルが大きすぎます（上限 %1$s）。Pictobi のバックアップ JSON を選んでください。</string>
+    <string name="backup_too_large_bytes">ファイルが大きすぎます（上限 %1$dバイト）。Pictobi のバックアップ JSON を選んでください。</string>
+    <string name="backup_error_title">読み込めませんでした</string>
+    <string name="backup_error_newer_version">このファイルはより新しいバージョン (%1$d) で作成されています。アプリを更新してください。</string>
+    <string name="backup_partial_title">取り込みを完了できませんでした</string>
+    <string name="backup_import_io_failure">ファイルを読み取れませんでした。別のファイルを選ぶか、保存先の状態を確認してください。</string>
+    <string name="backup_import_invalid">ファイルを読み取れませんでした。Pictobi のバックアップ JSON か確認してください。</string>
+    <string name="backup_import_partial_failure">取り込みの途中で失敗しました。タグ・お気に入り・除外フォルダ・表示設定の一部だけが反映されている可能性があります。内容を確認してください。</string>
+</resources>

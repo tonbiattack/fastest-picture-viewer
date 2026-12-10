@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面をまたぐ共通の文言の日本語版 (Issue #175)。
+  文言は英語対応前のものをそのまま使う。
+-->
+<resources>
+
+    <!-- 起動失敗時の案内 (Issue #88) -->
+    <string name="startup_error_title">画像の情報を読み込めませんでした</string>
+    <string name="startup_error_body_corrupted">画像の情報を保存しているファイルが壊れている可能性があります。</string>
+    <string name="startup_error_body_other">端末の空き容量や権限を確認して、もう一度お試しください。</string>
+    <string name="startup_error_reset_description">お気に入り・タグ・フォルダの設定・表示位置は失われますが、バックアップから復元できます。写真そのものは削除されません。</string>
+    <string name="startup_error_reset">画像の情報を作り直す</string>
+    <string name="startup_error_reset_note">壊れたファイルは端末内に退避され、削除はされません。</string>
+    <string name="startup_error_retry">再試行</string>
+
+    <!-- 復元の案内 (Issue #108) -->
+    <string name="restore_prompt_title">バックアップから復元しますか？</string>
+    <string name="restore_prompt_message">以前書き出したバックアップがある場合は、ファイルを選んで内容を確認してから復元できます。\n\nこの時点では設定やデータは変更されません。バックアップは後からメニューでも選べます。</string>
+    <string name="restore_prompt_select">バックアップを選ぶ</string>
+    <string name="restore_prompt_later">あとで</string>
+
+    <!-- ヘルプ画面 (Issue #127) -->
+    <string name="help_screen_title">ヘルプ・操作ガイド</string>
+    <string name="help_expand_content_description">開く</string>
+    <string name="help_collapse_content_description">閉じる</string>
+
+</resources>

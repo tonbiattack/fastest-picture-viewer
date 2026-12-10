@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面をまたぐ共通の文言 (Issue #175)。
+  ナビゲーション、起動失敗時の案内、ヘルプ画面の見出しなど。
+  既定 (values) は英語。日本語は values-ja/strings_misc.xml に置く。
+-->
+<resources>
+
+    <!-- 起動失敗時の案内 (Issue #88) -->
+    <string name="startup_error_title">Couldn\'t load your photo information</string>
+    <string name="startup_error_body_corrupted">The file that stores your photo information may be damaged.</string>
+    <string name="startup_error_body_other">Check your device\'s free space and permissions, then try again.</string>
+    <string name="startup_error_reset_description">Your favorites, tags, folder settings and last viewed positions will be lost, but you can restore them from a backup. Photos themselves are never deleted.</string>
+    <string name="startup_error_reset">Rebuild photo information</string>
+    <string name="startup_error_reset_note">The damaged file is kept on your device rather than deleted.</string>
+    <string name="startup_error_retry">Retry</string>
+
+    <!-- 復元の案内 (Issue #108) -->
+    <string name="restore_prompt_title">Restore from a backup?</string>
+    <string name="restore_prompt_message">If you have exported a backup before, you can pick the file and review its contents before restoring.\n\nNothing is changed at this point. You can also choose a backup later from the menu.</string>
+    <string name="restore_prompt_select">Choose a backup</string>
+    <string name="restore_prompt_later">Later</string>
+
+    <!-- ヘルプ画面 (Issue #127) -->
+    <string name="help_screen_title">Help &amp; guide</string>
+    <string name="help_expand_content_description">Expand</string>
+    <string name="help_collapse_content_description">Collapse</string>
+
+</resources>

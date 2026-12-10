@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_viewer の日本語文言 (Issue #175)。
+-->
+<resources>
+
+    <string name="viewer_previous_image">前の画像へ</string>
+    <string name="viewer_next_image">次の画像へ</string>
+    <string name="viewer_pause">一時停止</string>
+    <string name="viewer_play">再生</string>
+    <string name="viewer_slideshow_end">スライドショーを終了</string>
+    <string name="viewer_slideshow_interval">間隔</string>
+    <string name="viewer_page_scrubber">ページスクラバー</string>
+    <string name="viewer_scrub_release">離すとこのページへ移動</string>
+    <string name="viewer_scrub_drag">ドラッグでページ移動</string>
+    <string name="viewer_filename">ファイル名</string>
+    <string name="viewer_folder">フォルダ</string>
+    <string name="viewer_path">パス</string>
+    <string name="viewer_modified">更新日時</string>
+    <string name="viewer_size">サイズ</string>
+    <string name="viewer_resolution">解像度</string>
+    <string name="viewer_share_image">画像を共有</string>
+    <string name="viewer_share_no_app">共有できるアプリが見つかりません</string>
+    <plurals name="viewer_slideshow_interval_seconds">
+        <item quantity="other">%1$d秒</item>
+    </plurals>
+
+</resources>

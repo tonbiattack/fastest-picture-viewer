@@ -1,0 +1,16 @@
+{
+  "strings_file": "strings_folder",
+  "entries": [
+    { "key": "excluded_title", "en": "Excluded folders", "ja": "除外フォルダ" },
+    { "key": "excluded_empty", "en": "No excluded folders", "ja": "除外したフォルダはありません" },
+    { "key": "excluded_restore", "en": "Restore", "ja": "解除" }
+  ],
+  "replacements": [
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "除外フォルダ", "key": "excluded_title" },
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "戻る", "key": "common_back" },
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "除外したフォルダはありません", "key": "excluded_empty" },
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "解除", "key": "excluded_restore" },
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "内部ストレージ", "key": "common_internal_storage" },
+    { "file": "app/src/main/kotlin/com/tonbiattack/fastestpictureviewer/ui/folder/ExcludedFoldersScreen.kt", "literal": "(ルート)", "key": "common_path_root" }
+  ]
+}

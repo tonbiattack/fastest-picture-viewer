@@ -39,7 +39,7 @@ object ReadabilityValidation {
     fun skipReason(targetCount: Int, unreadableCount: Int): String? {
         if (shouldRecord(targetCount, unreadableCount)) return null
         if (unreadableCount <= 0) return null
-        return "開けないフォルダが多すぎるため記録を見送り " +
-            "($unreadableCount/$targetCount)。SD カードや権限の一時的な問題の可能性"
+        return "too many unreadable folders, skipped recording " +
+            "($unreadableCount/$targetCount); possibly a temporary SD card or permission issue"
     }
 }

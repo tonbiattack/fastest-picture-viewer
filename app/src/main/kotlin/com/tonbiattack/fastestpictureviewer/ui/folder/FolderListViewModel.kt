@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 
 /** フォルダに付いたタグ 1 件分 (バッジ表示用) */
 data class FolderTagUi(
@@ -126,7 +128,7 @@ data class FolderListUiState(
     val isInitialScan: Boolean = false,
 
     /** 同期失敗のメッセージ */
-    val errorMessage: String? = null,
+    val errorMessage: UserMessage? = null,
 
     /** タグの絞り込み条件 (Issue #46) */
     val tagFilter: TagFilterState = TagFilterState(),
@@ -168,7 +170,7 @@ data class FolderListUiState(
     val suggestBackup: Boolean = false,
 
     /** バックアップのリマインド本文。表示しないときは null */
-    val backupReminderMessage: String? = null
+    val backupReminderMessage: UserMessage? = null
 ) {
     /** 同期中でまだ 1 件も無い場合に初回スキャン表示を出す */
     val showInitialScanProgress: Boolean get() = isSyncing && !hasFolders
@@ -500,7 +502,7 @@ class FolderListViewModel(
                         resumeItemIndex = context.resume?.itemIndex ?: 0,
                         isSyncing = status.isRunning,
                         isInitialScan = status.isInitialScan,
-                        errorMessage = status.errorMessage,
+                        errorMessage = status.syncMessage,
                         tagFilter = context.filter.tagFilter,
                         allTags = allTags,
                         showResumeCard = context.showResumeCard,
@@ -560,7 +562,8 @@ class FolderListViewModel(
     private fun formatLastExport(status: BackupStatus): String? {
         if (!status.hasExported) return null
         return runCatching {
-            val formatter = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.getDefault())
+            // 端末のロケールに合わせた日付表記にする (Issue #175)
+            val formatter = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
             formatter.format(java.util.Date(status.lastExportedAtSec * 1000))
         }.getOrNull()
     }
@@ -749,24 +752,27 @@ class FolderListViewModel(
      * 実体が見つからない行を DB から整理する (Issue #80)。
      *
      * SD カードが外れている場合などはリポジトリ側の安全条件で中止される。
-     * 中止理由は [lastCleanupMessage] に残し、UI で案内する。
+     * 中止理由は [lastCleanupMessage] に残し、UI で案内する (Issue #175 で文言はリソース化)。
      */
     fun cleanupStaleEntries() {
         viewModelScope.launch {
             val result = runCatching { repository.cleanupStaleEntries() }
                 .getOrNull()
             lastCleanupMessage.value = when {
-                result == null -> "整理に失敗しました"
-                result.rejectedReason != null -> result.rejectedReason
-                result.folderCount == 0 -> "整理する対象はありませんでした"
-                else -> "${result.imageCount} 枚の情報を整理しました"
+                result == null -> UserMessage.Text(R.string.cleanup_failed)
+                result.rejectedMessage != null -> result.rejectedMessage
+                result.folderCount == 0 -> UserMessage.Text(R.string.cleanup_none)
+                else -> UserMessage.Plural(
+                    R.plurals.cleanup_done,
+                    result.imageCount.toInt()
+                )
             }
             refreshStaleCount()
         }
     }
 
     /** 整理の結果メッセージ (Issue #80)。表示後に [clearCleanupMessage] で消す */
-    val lastCleanupMessage = MutableStateFlow<String?>(null)
+    val lastCleanupMessage = MutableStateFlow<UserMessage?>(null)
 
     /** 整理の結果メッセージを消す */
     fun clearCleanupMessage() {

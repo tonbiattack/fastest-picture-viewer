@@ -40,6 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tonbiattack.fastestpictureviewer.core.util.TagNames
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * フォルダのタグ編集ダイアログ (Issue #46)。
@@ -65,7 +68,7 @@ fun FolderTagEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("タグ編集") },
+        title = { Text(stringResource(R.string.tags_edit_title)) },
         text = {
             Column {
                 Text(
@@ -79,12 +82,12 @@ fun FolderTagEditorDialog(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("タグ名で検索・入力") },
+                    placeholder = { Text(stringResource(R.string.tags_search_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = "入力をクリア")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tags_clear_input))
                             }
                         }
                     },
@@ -101,13 +104,13 @@ fun FolderTagEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("「${TagNames.display(query)}」を新規作成して付与")
+                        Text(stringResource(R.string.tags_create_and_apply, TagNames.display(query).orEmpty()))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 if (filtered.isEmpty() && !canCreate) {
                     Text(
-                        "一致するタグがありません",
+                        stringResource(R.string.tags_no_match),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -127,7 +130,7 @@ fun FolderTagEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         }
     )
 }
@@ -148,11 +151,11 @@ fun BulkTagAssignDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("タグを一括付与") },
+        title = { Text(stringResource(R.string.tags_bulk_apply_title)) },
         text = {
             Column {
                 Text(
-                    "対象: ${targetCount} フォルダ。既存のタグは消さずに追加します。",
+                    stringResource(R.string.tags_bulk_target, targetCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -161,7 +164,7 @@ fun BulkTagAssignDialog(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("タグ名で検索・入力") },
+                    placeholder = { Text(stringResource(R.string.tags_search_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true
                 )
@@ -174,7 +177,7 @@ fun BulkTagAssignDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("「${TagNames.display(query)}」を新規作成して付与")
+                        Text(stringResource(R.string.tags_create_and_apply, TagNames.display(query).orEmpty()))
                     }
                 }
                 LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
@@ -203,10 +206,10 @@ fun BulkTagAssignDialog(
                     onApply(selectedIds, null)
                     onDismiss()
                 }
-            ) { Text("${targetCount} 件に付与") }
+            ) { Text(stringResource(R.string.tags_bulk_apply_count, targetCount)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("キャンセル") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -226,14 +229,14 @@ fun TagFilterDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("タグで絞り込み") },
+        title = { Text(stringResource(R.string.tags_filter_title)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("タグ名で検索") },
+                    placeholder = { Text(stringResource(R.string.tags_filter_search_hint)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true
                 )
@@ -242,18 +245,18 @@ fun TagFilterDialog(
                     FilterChip(
                         selected = filter.mode == TagFilterMode.OR,
                         onClick = { onModeChange(TagFilterMode.OR) },
-                        label = { Text("いずれか (OR)") }
+                        label = { Text(stringResource(R.string.tags_filter_any)) }
                     )
                     FilterChip(
                         selected = filter.mode == TagFilterMode.AND,
                         onClick = { onModeChange(TagFilterMode.AND) },
-                        label = { Text("すべて (AND)") }
+                        label = { Text(stringResource(R.string.tags_filter_all)) }
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 if (allTags.isEmpty()) {
                     Text(
-                        "タグはまだありません。フォルダの長押しメニューからタグを付与できます。",
+                        stringResource(R.string.tags_empty_filter),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -272,10 +275,10 @@ fun TagFilterDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
         dismissButton = {
-            TextButton(onClick = onClear) { Text("絞り込み解除") }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.tags_filter_clear)) }
         }
     )
 }
@@ -293,11 +296,11 @@ fun TagManagementDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("タグの管理") },
+        title = { Text(stringResource(R.string.tags_manage_title)) },
         text = {
             if (allTags.isEmpty()) {
                 Text(
-                    "タグはまだありません",
+                    stringResource(R.string.tags_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -318,16 +321,16 @@ fun TagManagementDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${tag.folderCount} フォルダ",
+                                    pluralStringResource(R.plurals.common_folder_count, tag.folderCount.toInt(), tag.folderCount.toInt()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { renaming = tag }) {
-                                Icon(Icons.Filled.Edit, contentDescription = "タグ名を変更")
+                                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.tags_rename_title))
                             }
                             IconButton(onClick = { deleting = tag }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "タグを削除")
+                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.tags_delete_title))
                             }
                         }
                         HorizontalDivider()
@@ -336,15 +339,15 @@ fun TagManagementDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         }
     )
 
     renaming?.let { tag ->
         TagNameInputDialog(
-            title = "タグ名を変更",
+            title = stringResource(R.string.tags_rename_title),
             initial = tag.displayName,
-            confirmLabel = "変更",
+            confirmLabel = stringResource(R.string.tags_rename_action),
             onConfirm = { name ->
                 onRename(tag.tagId, name)
                 renaming = null
@@ -356,10 +359,10 @@ fun TagManagementDialog(
     deleting?.let { tag ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("タグを削除") },
+            title = { Text(stringResource(R.string.tags_delete_title)) },
             text = {
                 Text(
-                    "「${tag.displayName}」を削除します。${tag.folderCount} フォルダの紐付けも外れますが、画像は削除されません。"
+                    stringResource(R.string.tags_delete_confirm, tag.displayName, tag.folderCount)
                 )
             },
             confirmButton = {
@@ -368,10 +371,10 @@ fun TagManagementDialog(
                         onDelete(tag.tagId)
                         deleting = null
                     }
-                ) { Text("削除") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text("キャンセル") }
+                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -405,7 +408,7 @@ private fun TagNameInputDialog(
             ) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("キャンセル") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }

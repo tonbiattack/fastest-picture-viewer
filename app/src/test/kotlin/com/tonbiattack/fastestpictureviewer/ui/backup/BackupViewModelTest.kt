@@ -12,6 +12,9 @@ import com.tonbiattack.fastestpictureviewer.data.BackupRepository
 import com.tonbiattack.fastestpictureviewer.data.BackupSettings
 import com.tonbiattack.fastestpictureviewer.data.BackupSettingsAccess
 import com.tonbiattack.fastestpictureviewer.data.BackupTag
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
+import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -54,7 +57,7 @@ private val DEFAULT_SETTINGS = BackupSettings(
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "ja")
 class BackupViewModelTest {
 
     private lateinit var db: AppDatabase
@@ -109,6 +112,12 @@ class BackupViewModelTest {
      * `viewModelScope`（Main）と `withContext`（テスト用）が別スケジューラで動き、
      * `advanceUntilIdle()` が片方を進められずテストが不安定になる。
      */
+    /** 文言リソースを日本語で解決するための Context (Issue #175) */
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** 文言リソースを日本語で解決する (Issue #175) */
+    private fun UserMessage.resolved(): String = resolve(context)
+
     private val dispatcher = StandardTestDispatcher()
 
     /**
@@ -239,7 +248,7 @@ class BackupViewModelTest {
         assertNotNull(state.error)
         assertTrue(
             "拒否理由が分かる文言であること: ${state.error}",
-            state.error!!.contains("大きすぎます")
+            state.error!!.resolved().contains("大きすぎます")
         )
         assertNull(state.pendingImport)
         assertTrue(stream.closed)
@@ -260,7 +269,7 @@ class BackupViewModelTest {
         assertNotNull(error)
         assertFalse(
             "サイズでは弾かれないこと: $error",
-            error!!.contains("大きすぎます")
+            error!!.resolved().contains("大きすぎます")
         )
         assertTrue(stream.closed)
         assertNoDataChanged()
@@ -282,7 +291,7 @@ class BackupViewModelTest {
         assertNotNull(state.error)
         assertTrue(
             "何が起きたか分かる文言であること: ${state.error}",
-            state.error!!.contains("ファイルを開けませんでした")
+            state.error!!.resolved().contains("ファイルを開けませんでした")
         )
         assertNull(state.pendingImport)
         assertNoDataChanged()
@@ -409,17 +418,17 @@ class BackupViewModelTest {
         assertNotNull("エラーになること", state.error)
         assertTrue(
             "一部だけ反映された可能性を伝えること: ${state.error}",
-            state.error!!.contains("一部だけが反映されている可能性")
+            state.error!!.resolved().contains("一部だけが反映されている可能性")
         )
         assertEquals(
             "見出しが読み込み失敗と混同されないこと",
-            BackupViewModel.PARTIAL_FAILURE_TITLE,
-            state.errorTitle
+            R.string.backup_partial_title,
+            (state.errorTitle as UserMessage.Text).resId
         )
         // 例外の詳細（内部メッセージ）は画面に出さない
         assertFalse(
             "内部の例外メッセージを出さないこと: ${state.error}",
-            state.error!!.contains("設定の保存に失敗しました")
+            state.error!!.resolved().contains("設定の保存に失敗しました")
         )
     }
 
@@ -429,7 +438,10 @@ class BackupViewModelTest {
         vm.prepareImport(TrackingInputStream("{ 壊れた".toByteArray()))
         advanceUntilIdle()
 
-        assertEquals(BackupViewModel.DEFAULT_ERROR_TITLE, vm.uiState.value.errorTitle)
+        assertEquals(
+            R.string.backup_error_title,
+            (vm.uiState.value.errorTitle as UserMessage.Text).resId
+        )
     }
 
     // --- 表示用ラベル ---
@@ -445,14 +457,14 @@ class BackupViewModelTest {
     fun `書き出し日時が空なら不明と明示する`() = runTest(dispatcher) {
         val vm = newViewModel()
         val data = sampleBackup().copy(exportedAt = "")
-        assertEquals("不明", vm.exportedAtLabel(data))
+        assertNull("不明なら null を返すこと", vm.exportedAtLabel(data))
     }
 
     @Test
     fun `書き出し日時が長すぎる場合は切り詰める`() = runTest(dispatcher) {
         val vm = newViewModel()
         val data = sampleBackup().copy(exportedAt = "x".repeat(500))
-        val label = vm.exportedAtLabel(data)
+        val label = vm.exportedAtLabel(data)!!
         assertTrue("長すぎる値をそのまま出さないこと", label.length <= 41)
         assertTrue(label.endsWith("…"))
     }
@@ -460,7 +472,7 @@ class BackupViewModelTest {
     @Test
     fun `表示設定のラベルに上書きされる実値が出る`() = runTest(dispatcher) {
         val vm = newViewModel()
-        val label = vm.settingsLabel(sampleBackup().settings)
+        val label = vm.settingsLabel(sampleBackup().settings).resolved()
 
         assertTrue("列数が出ること: $label", label.contains("4 列"))
         assertTrue("並び順が日本語で出ること: $label", label.contains("最近閲覧順"))
@@ -472,8 +484,9 @@ class BackupViewModelTest {
     @Test
     fun `並び順が未知の値でもラベルが壊れない`() = runTest(dispatcher) {
         val vm = newViewModel()
-        val label = vm.settingsLabel(sampleBackup().settings.copy(sortMode = "SOMETHING"))
-        assertTrue(label.contains("SOMETHING"))
+        val label = vm.settingsLabel(sampleBackup().settings.copy(sortMode = "SOMETHING")).resolved()
+        // 未知の値は「更新日時順」として扱い、生の値は出さない
+        assertTrue("既定の並び順が出ること: $label", label.contains("更新日時順"))
     }
 
     /** DB と設定が初期状態のままであることを確認する */

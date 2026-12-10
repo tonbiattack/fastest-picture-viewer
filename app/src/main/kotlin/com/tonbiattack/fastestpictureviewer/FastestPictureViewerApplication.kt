@@ -125,7 +125,7 @@ class AppContainer(
         databaseExistedBeforeOpen = databaseExistedBeforeOpen,
         onSaved = { result ->
             if (result !is AutoBackupStore.WriteResult.Saved) {
-                android.util.Log.e("AutoBackup", "自動バックアップの控えを更新できませんでした")
+                android.util.Log.e("AutoBackup", "failed to update the automatic backup copy")
             }
         }
     )

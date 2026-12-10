@@ -80,6 +80,8 @@ import com.tonbiattack.fastestpictureviewer.ui.components.CompactSearchBar
 import com.tonbiattack.fastestpictureviewer.ui.components.FastScroller
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.res.Configuration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 
 /**
  * フォルダ内の画像をグリッド表示する画面。
@@ -128,10 +130,10 @@ fun ImageGridScreen(
     if (showFullFolderName) {
         AlertDialog(
             onDismissRequest = { showFullFolderName = false },
-            title = { Text("フォルダ名") },
+            title = { Text(stringResource(R.string.grid_folder_name)) },
             text = { Text(state.folderName) },
             confirmButton = {
-                TextButton(onClick = { showFullFolderName = false }) { Text("閉じる") }
+                TextButton(onClick = { showFullFolderName = false }) { Text(stringResource(R.string.common_close)) }
             }
         )
     }
@@ -162,7 +164,7 @@ fun ImageGridScreen(
                     title = {
                         // 長いフォルダ名でもヘッダーの高さが増えないよう1行固定にする
                         Text(
-                            text = state.folderName.ifBlank { "読み込み中…" },
+                            text = state.folderName.ifBlank { stringResource(R.string.common_loading) },
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -185,15 +187,15 @@ fun ImageGridScreen(
                         ) {
                             // 検索中は閉じるアイコンにして、同じ位置で解除できることを示す (Issue #100)
                             if (searchActive || state.isSearching) {
-                                Icon(Icons.Filled.Close, contentDescription = "検索を閉じる")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.common_search_close))
                             } else {
-                                Icon(Icons.Filled.Search, contentDescription = "画像を検索")
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.common_search_images))
                             }
                         }
                         IconButton(onClick = viewModel::toggleFavoritesOnly) {
                             Icon(
                                 Icons.Filled.Star,
-                                contentDescription = "お気に入りのみ表示",
+                                contentDescription = stringResource(R.string.common_favorites_only),
                                 tint = if (state.favoritesOnly) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -211,14 +213,14 @@ fun ImageGridScreen(
                         }
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "メニュー")
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.common_menu))
                             }
                             DropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("表示設定") },
+                                    text = { Text(stringResource(R.string.common_display_settings)) },
                                     onClick = {
                                         menuExpanded = false
                                         showDisplaySettings = true
@@ -234,7 +236,7 @@ fun ImageGridScreen(
                         query = state.searchQuery,
                         onQueryChange = viewModel::onSearchQueryChange,
                         onClear = viewModel::clearSearch,
-                        placeholder = "ファイル名で検索",
+                        placeholder = stringResource(R.string.common_search_filename),
                         focusRequestKey = searchFocusRequest,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
@@ -265,7 +267,7 @@ fun ImageGridScreen(
                 }
                 state.allImages.isEmpty() -> {
                     Text(
-                        "画像がありません",
+                        stringResource(R.string.common_no_images),
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
@@ -279,9 +281,9 @@ fun ImageGridScreen(
                 state.images.isEmpty() -> {
                     Text(
                         text = if (state.isFiltered) {
-                            "一致する画像がありません"
+                            stringResource(R.string.grid_no_search_results)
                         } else {
-                            "画像がありません"
+                            stringResource(R.string.common_no_images)
                         },
                         modifier = Modifier.align(Alignment.Center)
                     )
@@ -448,14 +450,14 @@ fun ImageGridScreen(
                                                 if (isFavorite) {
                                                     Icon(
                                                         Icons.Filled.Star,
-                                                        contentDescription = "画像のお気に入りから解除",
+                                                        contentDescription = stringResource(R.string.common_favorite_remove),
                                                         tint = Color(0xFFFFC107),
                                                         modifier = Modifier.size(starMetrics.iconSize)
                                                     )
                                                 } else {
                                                     Icon(
                                                         painterResource(R.drawable.ic_star_outline),
-                                                        contentDescription = "画像のお気に入りに追加",
+                                                        contentDescription = stringResource(R.string.common_favorite_add),
                                                         tint = Color.White.copy(alpha = 0.85f),
                                                         modifier = Modifier.size(starMetrics.iconSize)
                                                     )
@@ -502,7 +504,7 @@ private fun ImageGridDisplaySettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("表示設定") },
+        title = { Text(stringResource(R.string.common_display_settings)) },
         text = {
             // 小さい画面でも設定項目が切れないよう縦スクロール可能にする
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -520,14 +522,14 @@ private fun ImageGridDisplaySettingsDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "前回の位置から表示",
+                            stringResource(R.string.grid_resume_title),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             if (restoreScrollPosition) {
-                                "フォルダを開くと、前回見ていた位置から表示します。"
+                                stringResource(R.string.grid_resume_on)
                             } else {
-                                "フォルダを開くたびに先頭から表示します。"
+                                stringResource(R.string.grid_resume_off)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -543,13 +545,13 @@ private fun ImageGridDisplaySettingsDialog(
 
                 // このフォルダだけの並び順 (Issue #143)。
                 // 特定のフォルダだけ更新日時順にしたい、という使い方のために先に出す
-                Text("このフォルダの並び順", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.grid_folder_sort_title), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !hasFolderSortOverride,
                         onClick = { onFolderSortModeChange(null) },
-                        label = { Text("全体に従う") }
+                        label = { Text(stringResource(R.string.grid_sort_follow_global)) }
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -558,18 +560,22 @@ private fun ImageGridDisplaySettingsDialog(
                         FilterChip(
                             selected = hasFolderSortOverride && folderSortMode == mode,
                             onClick = { onFolderSortModeChange(mode) },
-                            label = { Text(mode.label) }
+                            label = { Text(stringResource(mode.labelRes)) }
                         )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (hasFolderSortOverride) {
-                        "このフォルダだけ「${folderSortMode.label}」で並べます。" +
-                            "他のフォルダは全体の設定に従います。"
+                        stringResource(
+                            R.string.grid_folder_sort_override_note,
+                            stringResource(folderSortMode.labelRes)
+                        )
                     } else {
-                        "全体の設定（${globalSortMode.label}）に従っています。" +
-                            "このフォルダだけ変えるときは上の選択肢を押してください。"
+                        stringResource(
+                            R.string.grid_folder_sort_global_note,
+                            stringResource(globalSortMode.labelRes)
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -577,23 +583,23 @@ private fun ImageGridDisplaySettingsDialog(
                 Spacer(Modifier.height(16.dp))
 
                 // 全体の並び順 (Issue #130)
-                Text("画像の並び順（すべてのフォルダ）", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.grid_global_sort_title), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ImageSortMode.ALL.forEach { mode ->
                         FilterChip(
                             selected = globalSortMode == mode,
                             onClick = { onSortModeChange(mode) },
-                            label = { Text(mode.label) }
+                            label = { Text(stringResource(mode.labelRes)) }
                         )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = when (globalSortMode) {
-                        ImageSortMode.NAME -> "ファイル名の自然順（1, 2, 10 の順）で並べます。"
-                        ImageSortMode.DATE_NEWEST -> "更新日時の新しい順で並べます。"
-                        ImageSortMode.DATE_OLDEST -> "更新日時の古い順で並べます。"
+                        ImageSortMode.NAME -> stringResource(R.string.grid_sort_desc_name)
+                        ImageSortMode.DATE_NEWEST -> stringResource(R.string.grid_sort_desc_newest)
+                        ImageSortMode.DATE_OLDEST -> stringResource(R.string.grid_sort_desc_oldest)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -601,7 +607,7 @@ private fun ImageGridDisplaySettingsDialog(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    text = if (isLandscape) "画像一覧の列数 (横向き)" else "画像一覧の列数 (縦向き)",
+                    text = if (isLandscape) stringResource(R.string.grid_columns_landscape) else stringResource(R.string.grid_columns_portrait),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
@@ -626,28 +632,26 @@ private fun ImageGridDisplaySettingsDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "1〜8列から選択できます。フォルダ一覧の列数設定とは別に、" +
-                        "縦向き・横向きそれぞれで保存されます。",
+                    stringResource(R.string.grid_columns_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "現在の設定: 縦 $portraitColumnCount 列 / 横 $landscapeColumnCount 列",
+                    stringResource(R.string.grid_columns_current, portraitColumnCount, landscapeColumnCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "写真一覧では2本指のピンチでも列数を変えられます " +
-                        "(指を離すとその列数が保存されます)。",
+                    stringResource(R.string.grid_pinch_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("閉じる") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         }
     )
 }
@@ -661,7 +665,7 @@ private fun ColumnCountChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text("${count}列") }
+        label = { Text(pluralStringResource(R.plurals.grid_column_count, count, count)) }
     )
 }
 

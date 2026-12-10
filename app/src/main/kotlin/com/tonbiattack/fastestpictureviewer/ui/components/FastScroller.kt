@@ -37,6 +37,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 縦スクロール一覧の右端に表示する高速スクローラー。
@@ -83,6 +85,8 @@ fun FastScroller(
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    // semantics は Composable ではないため、先に文言を解決しておく (Issue #175)
+    val fastScrollLabel = stringResource(R.string.fast_scroll)
 
     var trackHeightPx by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
@@ -137,7 +141,7 @@ fun FastScroller(
                 }
             }
             .semantics {
-                contentDescription = "高速スクロール"
+                contentDescription = fastScrollLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
             }
     ) {

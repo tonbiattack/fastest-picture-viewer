@@ -4,6 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.tonbiattack.fastestpictureviewer.core.ui.resolve
+import android.content.Context
 
 /**
  * バックアップのリマインド判定のテスト (Issue #108)。
@@ -11,7 +17,12 @@ import org.junit.Test
  * 大事なのは「変更が無いのに催促しない」こと。書き出すものが無いのに
  * バナーが出続けると、利用者は案内を無視するようになる。
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "ja")
 class BackupReminderTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
 
     private val day = 24L * 60 * 60
 
@@ -150,7 +161,8 @@ class BackupReminderTest {
     fun `一度も書き出していないときはその旨を伝える`() {
         val message = BackupReminder.message(neverExported(), formattedLastExport = null)
 
-        assertTrue("未書き出しと分からない: $message", message.contains("まだ書き出していません"))
+        val text = message.resolve(context)
+        assertTrue("未書き出しと分からない: $text", text.contains("まだ書き出していません"))
     }
 
     @Test
@@ -160,14 +172,16 @@ class BackupReminderTest {
             formattedLastExport = "2026/10/01"
         )
 
-        assertTrue("前回の日時が出ていない: $message", message.contains("2026/10/01"))
+        val text = message.resolve(context)
+        assertTrue("前回の日時が出ていない: $text", text.contains("2026/10/01"))
     }
 
     @Test
     fun `日時が空でも本文が壊れない`() {
         val message = BackupReminder.message(exportedAt(1_000_000L, changed = true), null)
 
-        assertTrue("本文が空", message.isNotBlank())
-        assertTrue("未書き出し扱いになっていない", message.contains("まだ書き出していません"))
+        val text = message.resolve(context)
+        assertTrue("本文が空", text.isNotBlank())
+        assertTrue("未書き出し扱いになっていない", text.contains("まだ書き出していません"))
     }
 }

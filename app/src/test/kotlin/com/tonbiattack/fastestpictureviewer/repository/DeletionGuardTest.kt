@@ -3,6 +3,11 @@ package com.tonbiattack.fastestpictureviewer.repository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Context
 
 /**
  * 削除前の安全判定のテスト (Issue #92)。
@@ -11,7 +16,12 @@ import org.junit.Test
  * これを「全画像が消えた」と解釈すると、SD カードが一時的に読めないだけで
  * DB の行を全部失う。写真は残っても、ユーザーには消えたように見える。
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "ja")
 class DeletionGuardTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
 
     private fun rejected(reason: DeletionGuard.Reason) =
         DeletionGuard.Decision.Rejected(reason)
@@ -120,7 +130,7 @@ class DeletionGuardTest {
     @Test
     fun `案内文に個人情報を含めない`() {
         DeletionGuard.Reason.entries.forEach { reason ->
-            val text = DeletionGuard.message(reason)
+            val text = context.getString(DeletionGuard.messageRes(reason))
             assertTrue("空の案内文がある", text.isNotEmpty())
             assertTrue("パスを含む", "/storage" !in text)
             assertTrue("フォルダ名を含む", "DCIM" !in text)

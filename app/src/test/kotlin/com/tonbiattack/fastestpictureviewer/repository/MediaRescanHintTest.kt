@@ -3,6 +3,11 @@ package com.tonbiattack.fastestpictureviewer.repository
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Context
 
 /**
  * メディア再スキャン案内の判定テスト (Issue #86)。
@@ -10,7 +15,12 @@ import org.junit.Test
  * 「全件走査は成功したのに 1 件も変化が無い」ときだけ案内する。
  * 誤って頻繁に出すと邪魔になるため、出さない条件を重点的に固定する。
  */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "ja")
 class MediaRescanHintTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
 
     private fun suggest(
         wasFullScan: Boolean = true,
@@ -67,7 +77,8 @@ class MediaRescanHintTest {
     @Test
     fun `案内文にフォルダ名やファイル名を含めない`() {
         // プライバシー配慮: 固有名詞やパスを出さない
-        val text = MediaRescanHint.MESSAGE + MediaRescanHint.DETAIL
+        val text = context.getString(com.tonbiattack.fastestpictureviewer.R.string.rescan_hint_message) +
+            context.getString(com.tonbiattack.fastestpictureviewer.R.string.rescan_hint_detail)
         assertFalse(text.contains("/"))
         assertFalse(text.contains("storage"))
         assertFalse(text.contains("DCIM"))

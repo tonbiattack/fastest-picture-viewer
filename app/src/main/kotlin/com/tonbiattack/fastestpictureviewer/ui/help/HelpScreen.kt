@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -48,8 +50,8 @@ fun HelpScreen(
 ) {
     // 節ごとの開閉状態。初期値は HelpContent 側で決める
     val expanded = remember {
-        mutableStateMapOf<String, Boolean>().apply {
-            HelpContent.allSections.forEach { put(it.title, it.initiallyExpanded) }
+        mutableStateMapOf<Int, Boolean>().apply {
+            HelpContent.allSections.forEach { put(it.titleRes, it.initiallyExpanded) }
         }
     }
 
@@ -57,12 +59,12 @@ fun HelpScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("ヘルプ・操作ガイド") },
+                title = { Text(stringResource(R.string.help_screen_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "戻る"
+                            contentDescription = stringResource(R.string.common_back)
                         )
                     }
                 }
@@ -83,29 +85,29 @@ fun HelpScreen(
         ) {
             item {
                 Text(
-                    text = HelpContent.INTRO,
+                    text = stringResource(HelpContent.INTRO),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            item { HelpHeading("操作ガイド") }
+            item { HelpHeading(stringResource(R.string.help_guide_heading)) }
 
-            items(HelpContent.SECTIONS, key = { "guide-${it.title}" }) { section ->
+            items(HelpContent.SECTIONS, key = { "guide-${it.titleRes}" }) { section ->
                 HelpSectionCard(
                     section = section,
-                    expanded = expanded[section.title] == true,
-                    onToggle = { expanded[section.title] = expanded[section.title] != true }
+                    expanded = expanded[section.titleRes] == true,
+                    onToggle = { expanded[section.titleRes] = expanded[section.titleRes] != true }
                 )
             }
 
-            item { HelpHeading("よくある質問") }
+            item { HelpHeading(stringResource(R.string.help_faq_heading)) }
 
-            items(HelpContent.FAQ, key = { "faq-${it.title}" }) { section ->
+            items(HelpContent.FAQ, key = { "faq-${it.titleRes}" }) { section ->
                 HelpSectionCard(
                     section = section,
-                    expanded = expanded[section.title] == true,
-                    onToggle = { expanded[section.title] = expanded[section.title] != true }
+                    expanded = expanded[section.titleRes] == true,
+                    onToggle = { expanded[section.titleRes] = expanded[section.titleRes] != true }
                 )
             }
         }
@@ -148,7 +150,7 @@ private fun HelpSectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = section.title,
+                    text = stringResource(section.titleRes),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f)
                 )
@@ -159,13 +161,13 @@ private fun HelpSectionCard(
                         } else {
                             Icons.Filled.KeyboardArrowDown
                         },
-                        contentDescription = if (expanded) "閉じる" else "開く"
+                        contentDescription = stringResource(if (expanded) R.string.help_collapse_content_description else R.string.help_expand_content_description)
                     )
                 }
             }
             if (expanded) {
                 Text(
-                    text = section.body,
+                    text = stringResource(section.bodyRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)

@@ -20,6 +20,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 一覧をワンタップで先頭へ戻すボタン (Issue #76)。
@@ -64,7 +66,7 @@ fun ScrollToTopButton(
         ) {
             Icon(
                 Icons.Filled.KeyboardArrowUp,
-                contentDescription = "先頭へ戻る",
+                contentDescription = stringResource(R.string.common_scroll_top),
                 modifier = Modifier.size(24.dp)
             )
         }

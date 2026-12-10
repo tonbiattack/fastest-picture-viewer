@@ -47,8 +47,9 @@ class SlideshowIntervalTest {
 
     @Test
     fun `ラベルは秒数を含む`() {
-        assertEquals("3秒", SlideshowInterval.SEC_3.label)
-        assertEquals("30秒", SlideshowInterval.SEC_30.label)
+        // Issue #175 でラベルを文字列リソース化した。秒数の値そのものを検証する
+        assertEquals(3, SlideshowInterval.SEC_3.seconds)
+        assertEquals(30, SlideshowInterval.SEC_30.seconds)
     }
 }
 

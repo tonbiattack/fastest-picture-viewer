@@ -254,7 +254,7 @@ data class StaleCleanupResult(
     /** 対象の合計サイズ (バイト) */
     val totalBytes: Long,
     /** 実行しなかった理由。null なら実行した (または対象なし) */
-    val rejectedReason: String? = null
+    val rejectedMessage: com.tonbiattack.fastestpictureviewer.core.ui.UserMessage? = null
 ) {
     /** 何も変更していないか */
     val isNoOp: Boolean get() = folderCount == 0

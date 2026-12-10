@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_favorites の英語文言 (Issue #175)。
+  日本語は values-ja/strings_favorites.xml に置く。
+-->
+<resources>
+
+    <string name="favorites_title">Favorite images</string>
+    <string name="favorites_empty">No favorite images</string>
+
+</resources>

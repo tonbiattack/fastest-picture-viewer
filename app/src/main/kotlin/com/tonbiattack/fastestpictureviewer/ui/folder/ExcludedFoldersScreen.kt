@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tonbiattack.fastestpictureviewer.core.util.FolderNames
 import com.tonbiattack.fastestpictureviewer.data.ExcludedFolderEntity
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 除外フォルダの確認・解除画面。
@@ -49,10 +51,10 @@ fun ExcludedFoldersScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("除外フォルダ") },
+                title = { Text(stringResource(R.string.excluded_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -66,7 +68,7 @@ fun ExcludedFoldersScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "除外したフォルダはありません",
+                    stringResource(R.string.excluded_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -117,13 +119,15 @@ private fun ExcludedFolderRow(
             )
         }
         TextButton(onClick = onInclude) {
-            Text("解除")
+            Text(stringResource(R.string.excluded_restore))
         }
     }
 }
 
+@Composable
 private fun volumeLabel(volumeName: String): String =
-    if (volumeName == "external_primary") "内部ストレージ" else volumeName
+    if (volumeName == "external_primary") stringResource(R.string.common_internal_storage) else volumeName
 
+@Composable
 private fun pathLabel(relativePath: String): String =
-    if (relativePath.isEmpty()) "(ルート)" else relativePath
+    if (relativePath.isEmpty()) stringResource(R.string.common_path_root) else relativePath

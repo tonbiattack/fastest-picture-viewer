@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面に出すメッセージ類 (Issue #175)。
+  データ層・ViewModel が持つ文言をリソース化したもの。日本語は values-ja/strings_messages.xml。
+-->
+<resources>
+
+    <!-- 同期・削除反映の見送り -->
+    <string name="sync_volume_unverified">Could not check updates for %1$d storage volume(s). Cached data is kept as is.</string>
+    <string name="deletion_skipped_empty_scan">Skipped applying deletions because the photo list could not be loaded.</string>
+    <string name="deletion_skipped_volume">Skipped applying deletions because the storage could not be read.</string>
+    <string name="deletion_skipped_too_large">Skipped applying deletions because the number of deletions was unusually large.</string>
+
+    <!-- 実体の無い行の整理 -->
+    <string name="cleanup_failed">Cleanup failed.</string>
+    <string name="cleanup_none">There was nothing to clean up.</string>
+    <plurals name="cleanup_done">
+        <item quantity="one">Cleaned up information for %1$d photo.</item>
+        <item quantity="other">Cleaned up information for %1$d photos.</item>
+    </plurals>
+    <string name="cleanup_no_candidates">There is nothing to clean up.</string>
+    <string name="cleanup_no_storage">The target storage was not found. Check whether the SD card is inserted.</string>
+    <string name="cleanup_no_storage_skipped">The target storage was not found. Check whether the SD card is inserted (%1$d items kept).</string>
+    <string name="cleanup_too_many">Cleanup was cancelled because too many folders were affected (%1$d/%2$d folders). Check the SD card and permissions.</string>
+
+    <!-- メディア再スキャンの案内 -->
+    <string name="rescan_hint_message">No new photos were found. The device\'s media information may be out of date. Restart the device, or wait a while and try again.</string>
+    <string name="rescan_hint_detail">Settings → Storage → Rescan media, or restarting the device, may help.</string>
+
+    <!-- バックアップの書き出し忘れ防止 -->
+    <string name="reminder_with_previous">It has been a while since your last backup (%1$s). Exporting your tags and favorites is a good idea.</string>
+    <string name="reminder_never">You have not exported your tags and favorites yet. Exporting them protects you against a device failure.</string>
+
+
+    <!-- フォルダ名の補完 -->
+    <string name="root_folder">(Root folder)</string>
+
+    <!-- 部品 -->
+    <string name="favorites_filter_active">Favorites only (%1$d)</string>
+    <string name="search_clear">Clear search</string>
+    <string name="fast_scroll">Fast scroll</string>
+
+    <!-- データベースの初期化 (Issue #20) -->
+    <string name="database_reset_description">Your photos are not deleted. Favorites, tags, folder settings, and last viewed positions are lost, but they can be restored from a backup.</string>
+    <string name="database_reset_done">Rebuilt the image information. It may take a little while before the list is shown.</string>
+
+    <string name="backup_auto_missing">Automatic backup copy: not created yet</string>
+    <string name="backup_auto_status">Automatic backup copy: %1$d KB (updated %2$s)</string>
+    <string name="backup_auto_status_unknown">Automatic backup copy: %1$d KB (update time unknown)</string>
+    <string name="backup_last_export">Last export: %1$s</string>
+    <string name="backup_never_exported">Not exported yet</string>
+    <string name="backup_export_done">Exported (tags %1$d / links %2$d / favorites %3$d / excluded %4$d)</string>
+    <string name="backup_open_failed">Couldn\'t open the file. It may have been moved or deleted, or this app may not have read permission. Choose another file.</string>
+    <string name="backup_result_tags">Tags: %1$d new / %2$d existing</string>
+    <string name="backup_result_folder_tags">Folder tags: added %1$d</string>
+    <string name="backup_result_favorite_folders">Folder favorites: added %1$d</string>
+    <string name="backup_result_favorite_images">Image favorites: added %1$d</string>
+    <string name="backup_result_excluded">Excluded folders: added %1$d</string>
+    <string name="backup_result_skipped">Skipped (tag not found): %1$d</string>
+    <string name="backup_result_no_change">Nothing to add (already imported)</string>
+    <string name="backup_settings_folder_latest">Folder list: %1$d columns / order: last updated</string>
+    <string name="backup_settings_folder_recent">Folder list: %1$d columns / order: recently viewed</string>
+    <string name="backup_settings_images">Image grid: %1$d portrait, %2$d landscape</string>
+    <string name="backup_settings_resume_shown">Resume card: shown</string>
+    <string name="backup_settings_resume_hidden">Resume card: hidden</string>
+    <string name="backup_too_large_mib">The file is too large (limit %1$s). Choose a Pictobi backup JSON.</string>
+    <string name="backup_too_large_bytes">The file is too large (limit %1$d bytes). Choose a Pictobi backup JSON.</string>
+    <string name="backup_error_title">Couldn\'t load</string>
+    <string name="backup_error_newer_version">This file was created by a newer version (%1$d). Update the app to import it.</string>
+    <string name="backup_partial_title">Import couldn\'t be completed</string>
+    <string name="backup_import_io_failure">Couldn\'t read the file. Choose another file, or check the storage state.</string>
+    <string name="backup_import_invalid">Couldn\'t read the file. Check that it is a Pictobi backup JSON.</string>
+    <string name="backup_import_partial_failure">Import failed partway through. Only some of the tags, favorites, excluded folders and display settings may have been applied. Please check.</string>
+</resources>

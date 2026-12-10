@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_folder の英語文言 (Issue #175)。
+  日本語は values-ja/strings_folder.xml に置く。
+-->
+<resources>
+
+    <string name="excluded_title">Excluded folders</string>
+    <string name="excluded_empty">No excluded folders</string>
+    <string name="excluded_restore">Restore</string>
+    <string name="folder_title">Folders</string>
+    <string name="folder_cache_clear_title">Clear image cache</string>
+    <string name="folder_cache_clear_message">Deletes thumbnail and prefetch caches. Image and folder information is not deleted.</string>
+    <string name="folder_exclude_title">Exclude folder</string>
+    <string name="folder_exclude_message">Exclude \"%1$s\" from the folder list.</string>
+    <string name="folder_exclude_note">Original images are not deleted. You can restore it from \"Excluded folders\" in the settings.</string>
+    <string name="folder_exclude_action">Exclude</string>
+    <string name="folder_search_images">Search folders</string>
+    <string name="folder_search_hint">Search by folder name</string>
+    <string name="folder_resync">Resync all</string>
+    <string name="folder_help">Help and guide</string>
+    <string name="folder_bulk_tag">Select multiple and apply tags</string>
+    <string name="folder_stale_organize_title">Clean up missing image records</string>
+    <string name="folder_stale_organize_message">%1$d images cannot be found.
+
+Only the records of images deleted from this device are removed. Photos themselves are not deleted.
+
+If the SD card is removed, this will not run.</string>
+    <string name="folder_stale_organize_action">Clean up</string>
+    <string name="folder_stale_result_title">Cleanup result</string>
+    <string name="folder_columns_title">Folder list columns</string>
+    <plurals name="folder_column_count">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+    <string name="folder_sort_title">Folder list order</string>
+    <string name="folder_sort_date">By update time</string>
+    <string name="folder_sort_recent">By recently viewed</string>
+    <string name="folder_resume_title">Continue where you left off</string>
+    <string name="folder_resume_show_label">Show \"Continue where you left off\"</string>
+    <string name="folder_resume_show_description">Shows a card for the last viewed folder and image at the top of the list.</string>
+    <string name="folder_stale_notice_setting">Show \"Missing images\" notice</string>
+    <string name="folder_stale_notice_count">There are currently %1$d.</string>
+    <string name="folder_stale_notice_note">Detection and cleanup still work when turned off.</string>
+    <string name="folder_resume_clear">Clear \"Continue where you left off\"</string>
+    <string name="folder_select_toggle">Toggle selection</string>
+    <string name="folder_open">Open folder</string>
+    <string name="folder_menu">Folder menu</string>
+    <string name="folder_favorite_remove">Remove folder from favorites</string>
+    <string name="folder_favorite_add">Add folder to favorites</string>
+    <string name="folder_selected">Selected</string>
+    <string name="folder_not_selected">Not selected</string>
+    <string name="folder_favorite_remove_short">Remove from favorites</string>
+    <string name="folder_favorite_add_short">Add to favorites</string>
+    <string name="folder_tag_edit">Edit tags</string>
+    <string name="folder_exclude_menu">Exclude this folder</string>
+    <string name="folder_selection_summary">%1$d selected / %2$d in search results</string>
+    <string name="folder_bulk_tag_selected">Apply tags to %1$d selected</string>
+    <string name="folder_bulk_tag_all">Apply to all %1$d search results</string>
+    <string name="tags_join_and"> and </string>
+    <string name="tags_join_or"> or </string>
+    <string name="folder_tag_filter_active">Filtering by tags</string>
+    <string name="folder_tag_filter_label">Tags: %1$s</string>
+    <string name="folder_empty_search">No matching folders</string>
+    <string name="folder_empty_tag">No folders match the tags</string>
+    <string name="folder_empty_favorite">No favorite folders</string>
+    <string name="folder_empty_hidden">No folders to show</string>
+    <string name="folder_empty_no_images">No images found</string>
+    <string name="folder_permission_message">No permission to read images. Showing the existing cache.</string>
+    <string name="folder_permission_grant">Grant</string>
+    <string name="folder_no_new_photos">No new photos found</string>
+    <string name="folder_backup_reminder_title">Back up your settings</string>
+    <string name="folder_backup_reminder_later">Later</string>
+    <string name="folder_backup_reminder_export">Export</string>
+    <string name="folder_stale_banner_title">%1$d images are missing</string>
+    <string name="folder_stale_banner_message">Records of images deleted from this device remain. Photos themselves are not deleted.</string>
+
+    <string name="folder_initial_scan">Scanning images for the first time…</string>
+
+</resources>

@@ -2,6 +2,8 @@ package com.tonbiattack.fastestpictureviewer.ui.backup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.data.BackupData
 import com.tonbiattack.fastestpictureviewer.data.BackupError
@@ -24,6 +26,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.text.DateFormat
 import java.util.Locale
 
 /** バックアップ画面の状態 */
@@ -35,11 +38,11 @@ data class BackupUiState(
     /** 取り込み前の確認待ち */
     val pendingImport: BackupData? = null,
     /** 完了メッセージ */
-    val message: String? = null,
+    val message: UserMessage? = null,
     /** 取り込み結果 */
     val lastResult: RestoreResult? = null,
     /** エラー */
-    val error: String? = null,
+    val error: UserMessage? = null,
     /**
      * エラーダイアログの見出し。
      *
@@ -47,7 +50,7 @@ data class BackupUiState(
      * 取り込み途中の失敗を「読み込めませんでした」と出すと、
      * 「何も反映されていない」と誤解させる。
      */
-    val errorTitle: String = BackupViewModel.DEFAULT_ERROR_TITLE
+    val errorTitle: UserMessage = UserMessage.Text(R.string.backup_error_title)
 )
 
 /**
@@ -90,18 +93,22 @@ class BackupViewModel(
      * 実クラウドの実行時刻は OS が決めるため、アプリが保証できるのは
      * 「控えがいつ作られたか」まで。null なら表示しない。
      */
-    fun autoBackupLabel(autoBackupStore: com.tonbiattack.fastestpictureviewer.data.AutoBackupStore?): String? {
+    fun autoBackupLabel(
+        autoBackupStore: com.tonbiattack.fastestpictureviewer.data.AutoBackupStore?
+    ): UserMessage? {
         val store = autoBackupStore ?: return null
-        if (!store.exists()) return "自動バックアップの控え: まだ作成されていません"
-        val size = store.sizeBytes()
+        if (!store.exists()) return UserMessage.Text(R.string.backup_auto_missing)
+        val sizeKb = (store.sizeBytes() / 1024).toInt()
         val savedAt = runCatching {
-            val formatter = java.text.SimpleDateFormat(
-                LAST_EXPORTED_PATTERN,
-                java.util.Locale.getDefault()
-            )
-            formatter.format(java.util.Date(store.file.lastModified()))
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                .format(java.util.Date(store.file.lastModified()))
         }.getOrNull()
-        return "自動バックアップの控え: ${size / 1024} KB（${savedAt ?: "不明"} 更新）"
+        // 更新日時が取れないときは、その旨を別の文言で伝える (Issue #175)
+        return if (savedAt == null) {
+            UserMessage.Text(R.string.backup_auto_status_unknown, sizeKb)
+        } else {
+            UserMessage.Text(R.string.backup_auto_status, sizeKb, savedAt)
+        }
     }
 
     /**
@@ -110,16 +117,13 @@ class BackupViewModel(
      * 一度も書き出していない場合は「まだ書き出していません」と明示する。
      * 書き出し状況を記録していない場合 (null) は null を返し、画面は何も出さない。
      */
-    fun lastExportedLabel(): String? {
+    fun lastExportedLabel(): UserMessage? {
         val status = backupStatusStore?.status?.value ?: return null
-        if (!status.hasExported) return NEVER_EXPORTED_LABEL
+        if (!status.hasExported) return UserMessage.Text(R.string.backup_never_exported)
         return runCatching {
-            val formatter = java.text.SimpleDateFormat(
-                LAST_EXPORTED_PATTERN,
-                java.util.Locale.getDefault()
-            )
-            formatter.format(java.util.Date(status.lastExportedAtSec * 1000))
-        }.getOrNull()?.let { "最終書き出し: $it" }
+            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                .format(java.util.Date(status.lastExportedAtSec * 1000))
+        }.getOrNull()?.let { UserMessage.Text(R.string.backup_last_export, it) }
     }
 
     /** 現在のデータを JSON にして [output] へ書く */
@@ -141,9 +145,13 @@ class BackupViewModel(
                 _uiState.update {
                     it.copy(
                         isExporting = false,
-                        message = "書き出しました（タグ ${summary.tags} / 紐付け ${summary.folderTags} / " +
-                            "お気に入り ${summary.favoriteFolders + summary.favoriteImages} / " +
-                            "除外 ${summary.excludedFolders}）"
+                        message = UserMessage.Text(
+                            R.string.backup_export_done,
+                            summary.tags,
+                            summary.folderTags,
+                            summary.favoriteFolders + summary.favoriteImages,
+                            summary.excludedFolders
+                        )
                     )
                 }
             } catch (e: CancellationException) {
@@ -151,7 +159,10 @@ class BackupViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isExporting = false, error = BackupError.IoFailure(e.message ?: "").message)
+                    it.copy(
+                        isExporting = false,
+                        error = UserMessage.Text(R.string.backup_import_io_failure)
+                    )
                 }
             }
         }
@@ -167,7 +178,12 @@ class BackupViewModel(
     fun prepareImport(input: InputStream) {
         // launch の前に同期的に更新し、連打で二重に走らないようにする
         _uiState.update {
-            it.copy(isImporting = true, error = null, errorTitle = DEFAULT_ERROR_TITLE, message = null)
+            it.copy(
+                isImporting = true,
+                error = null,
+                errorTitle = UserMessage.Text(R.string.backup_error_title),
+                message = null
+            )
         }
         val job = viewModelScope.launch {
             try {
@@ -180,12 +196,16 @@ class BackupViewModel(
             } catch (e: ImportTooLarge) {
                 _uiState.update { it.copy(isImporting = false, error = tooLargeMessage(e.limitBytes)) }
             } catch (e: BackupError) {
-                _uiState.update { it.copy(isImporting = false, error = e.message) }
+                _uiState.update { it.copy(isImporting = false, error = messageOf(e)) }
             } catch (e: IOException) {
                 // 例外の詳細には URI やパスが入りうるため、画面には出さない
-                _uiState.update { it.copy(isImporting = false, error = IMPORT_IO_FAILURE_MESSAGE) }
+                _uiState.update {
+                    it.copy(isImporting = false, error = UserMessage.Text(R.string.backup_import_io_failure))
+                }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isImporting = false, error = IMPORT_INVALID_MESSAGE) }
+                _uiState.update {
+                    it.copy(isImporting = false, error = UserMessage.Text(R.string.backup_import_invalid))
+                }
             } finally {
                 runCatching { input.close() }
             }
@@ -205,9 +225,8 @@ class BackupViewModel(
         _uiState.update {
             it.copy(
                 isImporting = false,
-                errorTitle = DEFAULT_ERROR_TITLE,
-                error = "ファイルを開けませんでした。選んだファイルが移動・削除されたか、" +
-                    "このアプリに読み取りの許可がない可能性があります。別のファイルを選び直してください。"
+                errorTitle = UserMessage.Text(R.string.backup_error_title),
+                error = UserMessage.Text(R.string.backup_open_failed)
             )
         }
     }
@@ -221,7 +240,7 @@ class BackupViewModel(
                 isImporting = true,
                 pendingImport = null,
                 error = null,
-                errorTitle = DEFAULT_ERROR_TITLE
+                errorTitle = UserMessage.Text(R.string.backup_error_title)
             )
         }
         viewModelScope.launch {
@@ -243,8 +262,8 @@ class BackupViewModel(
                 _uiState.update {
                     it.copy(
                         isImporting = false,
-                        error = IMPORT_PARTIAL_FAILURE_MESSAGE,
-                        errorTitle = PARTIAL_FAILURE_TITLE
+                        error = UserMessage.Text(R.string.backup_import_partial_failure),
+                        errorTitle = UserMessage.Text(R.string.backup_partial_title)
                     )
                 }
             }
@@ -258,23 +277,47 @@ class BackupViewModel(
 
     /** メッセージを閉じる */
     fun clearMessage() {
-        _uiState.update { it.copy(message = null, error = null, errorTitle = DEFAULT_ERROR_TITLE) }
+        _uiState.update {
+            it.copy(
+                message = null,
+                error = null,
+                errorTitle = UserMessage.Text(R.string.backup_error_title)
+            )
+        }
     }
 
-    private fun buildResultMessage(result: RestoreResult): String {
-        val lines = mutableListOf<String>()
-        lines += "タグ: 新規 ${result.tagsCreated} 件 / 既存 ${result.tagsReused} 件"
-        if (result.folderTagsAdded > 0) lines += "フォルダのタグ: ${result.folderTagsAdded} 件を追加"
-        if (result.favoriteFoldersAdded > 0) lines += "フォルダお気に入り: ${result.favoriteFoldersAdded} 件を追加"
-        if (result.favoriteImagesAdded > 0) lines += "画像お気に入り: ${result.favoriteImagesAdded} 件を追加"
-        if (result.excludedFoldersAdded > 0) lines += "除外フォルダ: ${result.excludedFoldersAdded} 件を追加"
+    private fun buildResultMessage(result: RestoreResult): UserMessage {
+        val lines = mutableListOf<UserMessage>()
+        lines += UserMessage.Text(R.string.backup_result_tags, result.tagsCreated, result.tagsReused)
+        if (result.folderTagsAdded > 0) {
+            lines += UserMessage.Text(R.string.backup_result_folder_tags, result.folderTagsAdded)
+        }
+        if (result.favoriteFoldersAdded > 0) {
+            lines += UserMessage.Text(R.string.backup_result_favorite_folders, result.favoriteFoldersAdded)
+        }
+        if (result.favoriteImagesAdded > 0) {
+            lines += UserMessage.Text(R.string.backup_result_favorite_images, result.favoriteImagesAdded)
+        }
+        if (result.excludedFoldersAdded > 0) {
+            lines += UserMessage.Text(R.string.backup_result_excluded, result.excludedFoldersAdded)
+        }
         if (result.skippedFolderTags > 0) {
-            lines += "タグが見つからず飛ばした項目: ${result.skippedFolderTags} 件"
+            lines += UserMessage.Text(R.string.backup_result_skipped, result.skippedFolderTags)
         }
         if (lines.size == 1 && !result.hasChanges) {
-            lines += "追加された項目はありません（すでに取り込み済みです）"
+            lines += UserMessage.Text(R.string.backup_result_no_change)
         }
-        return lines.joinToString("\n")
+        // 1 行 1 項目として改行で並べる
+        return UserMessage.Group(lines, "\n")
+    }
+
+    /** 取り込み時の例外を、利用者向けの文言に変換する (Issue #175) */
+    private fun messageOf(error: BackupError): UserMessage = when (error) {
+        is BackupError.NewerVersion -> UserMessage.Text(R.string.backup_error_newer_version, error.found)
+        is BackupError.UnsupportedFormat,
+        is BackupError.InvalidJson,
+        is BackupError.MissingField -> UserMessage.Text(R.string.backup_import_invalid)
+        is BackupError.IoFailure -> UserMessage.Text(R.string.backup_import_io_failure)
     }
 
     /** 確認ダイアログ表示用の集計 */
@@ -293,9 +336,10 @@ class BackupViewModel(
      * 空の場合は「不明」と明示する（version だけの JSON でも復元できてしまうため、
      * いつのバックアップか分からないことを隠さない）。長すぎる値は切り詰める。
      */
-    fun exportedAtLabel(data: BackupData): String {
+    fun exportedAtLabel(data: BackupData): String? {
         val raw = data.exportedAt.trim()
-        if (raw.isEmpty()) return UNKNOWN_EXPORTED_AT
+        // 空なら「いつか分からない」を意味する null を返し、画面側で不明と表示する
+        if (raw.isEmpty()) return null
         if (raw.length <= MAX_EXPORTED_AT_CHARS) return raw
         return raw.take(MAX_EXPORTED_AT_CHARS) + "…"
     }
@@ -305,16 +349,29 @@ class BackupViewModel(
      *
      * 取り込みで**上書きされる**値そのものを出す。利用者が結果を確認できるようにする。
      */
-    fun settingsLabel(settings: BackupSettings): String {
-        val sort = when (settings.sortMode) {
-            FolderSortMode.LATEST.name -> "更新日時順"
-            FolderSortMode.RECENT.name -> "最近閲覧順"
-            else -> settings.sortMode
+    fun settingsLabel(settings: BackupSettings): UserMessage {
+        val folderLine = when (settings.sortMode) {
+            FolderSortMode.RECENT.name ->
+                UserMessage.Text(R.string.backup_settings_folder_recent, settings.folderColumns)
+            else -> UserMessage.Text(R.string.backup_settings_folder_latest, settings.folderColumns)
         }
-        val resume = if (settings.showResumeCard) "表示する" else "表示しない"
-        return "フォルダ一覧: ${settings.folderColumns} 列 / 並び順: $sort\n" +
-            "画像一覧: 縦 ${settings.imageColumnsPortrait} 列・横 ${settings.imageColumnsLandscape} 列\n" +
-            "「前回の続き」: $resume"
+        val resumeLine = if (settings.showResumeCard) {
+            UserMessage.Text(R.string.backup_settings_resume_shown)
+        } else {
+            UserMessage.Text(R.string.backup_settings_resume_hidden)
+        }
+        return UserMessage.Group(
+            listOf(
+                folderLine,
+                UserMessage.Text(
+                    R.string.backup_settings_images,
+                    settings.imageColumnsPortrait,
+                    settings.imageColumnsLandscape
+                ),
+                resumeLine
+            ),
+            "\n"
+        )
     }
 
     /**
@@ -337,15 +394,15 @@ class BackupViewModel(
         return out.toByteArray().toString(Charsets.UTF_8)
     }
 
-    /** 上限超過を利用者に分かる日本語にする */
-    private fun tooLargeMessage(limitBytes: Long): String {
+    /** 上限超過を利用者に分かる文言にする */
+    private fun tooLargeMessage(limitBytes: Long): UserMessage {
         val mib = limitBytes.toDouble() / (1024.0 * 1024.0)
-        val label = if (mib >= 1.0) {
-            String.format(Locale.US, "%.0fMiB", mib)
+        return if (mib >= 1.0) {
+            // MiB 表記は言語に依らない単位なので、数値だけを差し込む
+            UserMessage.Text(R.string.backup_too_large_mib, String.format(Locale.US, "%.0fMiB", mib))
         } else {
-            "${limitBytes}バイト"
+            UserMessage.Text(R.string.backup_too_large_bytes, limitBytes)
         }
-        return "ファイルが大きすぎます（上限 $label）。Pictobi のバックアップ JSON を選んでください。"
     }
 
     companion object {
@@ -355,31 +412,8 @@ class BackupViewModel(
         /** 読み込み時のバッファサイズ */
         private const val READ_BUFFER_BYTES = 8 * 1024
 
-        /** 日時が分からないときの表示 */
-        private const val UNKNOWN_EXPORTED_AT = "不明"
-
-        /** 最終書き出し日時の書式 (Issue #108) */
-        private const val LAST_EXPORTED_PATTERN = "yyyy/MM/dd HH:mm"
-
-        /** 一度も書き出していないときの表示 (Issue #108) */
-        private const val NEVER_EXPORTED_LABEL = "まだ書き出していません"
-
-        /** エラーダイアログの既定の見出し */
-        const val DEFAULT_ERROR_TITLE = "読み込めませんでした"
-
-        /** 取り込み途中で失敗したときの見出し */
-        const val PARTIAL_FAILURE_TITLE = "取り込みを完了できませんでした"
-
         /** 画面に出す日時の最大文字数（異常に長い値をそのまま出さない） */
         private const val MAX_EXPORTED_AT_CHARS = 40
-
-        /** 読み取り失敗の文言。例外の詳細（URI・パス）は出さない */
-        private const val IMPORT_IO_FAILURE_MESSAGE =
-            "ファイルを読み取れませんでした。別のファイルを選ぶか、保存先の状態を確認してください。"
-
-        /** 想定外の内容のときの文言。例外の詳細は出さない */
-        private const val IMPORT_INVALID_MESSAGE =
-            "ファイルを読み取れませんでした。Pictobi のバックアップ JSON か確認してください。"
 
         /**
          * 取り込み途中で失敗したときの文言。
@@ -387,9 +421,10 @@ class BackupViewModel(
          * [BackupRepository.restore] は DB と SharedPreferences をまたぐ単一トランザクションでは
          * ないため、失敗しても完全には巻き戻せない。一部だけ反映された可能性を必ず伝える。
          */
+        // 開発者向けのログ用文言。利用者には文字列リソースで案内する (Issue #175)
         private const val IMPORT_PARTIAL_FAILURE_MESSAGE =
-            "取り込みの途中で失敗しました。タグ・お気に入り・除外フォルダ・表示設定の一部だけが" +
-                "反映されている可能性があります。内容を確認してください。"
+            "Import failed partway through. Some tags, favorites, excluded folders, or " +
+                "display settings may have been applied."
     }
 }
 

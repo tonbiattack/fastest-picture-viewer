@@ -135,19 +135,19 @@ data class RestoreResult(
 /** バックアップの読み書きで起きた問題 */
 sealed class BackupError(message: String) : Exception(message) {
     /** JSON として読めない */
-    class InvalidJson(detail: String) : BackupError("ファイルを読み取れませんでした: $detail")
+    class InvalidJson(detail: String) : BackupError("failed to read backup file: $detail")
 
     /** 形式が想定と違う */
-    class UnsupportedFormat(detail: String) : BackupError("対応していない形式です: $detail")
+    class UnsupportedFormat(detail: String) : BackupError("unsupported backup format: $detail")
 
     /** 新しいバージョンのファイル */
     class NewerVersion(val found: Int) : BackupError(
-        "このファイルはより新しいバージョン ($found) で作成されています。アプリを更新してください。"
+        "backup was created by a newer app version ($found); please update the app"
     )
 
     /** 必須項目が欠けている */
-    class MissingField(name: String) : BackupError("必要な項目がありません: $name")
+    class MissingField(name: String) : BackupError("missing required field: $name")
 
     /** 入出力の失敗 */
-    class IoFailure(detail: String) : BackupError("ファイルの読み書きに失敗しました: $detail")
+    class IoFailure(detail: String) : BackupError("backup file I/O failed: $detail")
 }

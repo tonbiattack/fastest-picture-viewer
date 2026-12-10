@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_tags の日本語文言 (Issue #175)。
+-->
+<resources>
+
+    <string name="tags_edit_title">タグ編集</string>
+    <string name="tags_search_hint">タグ名で検索・入力</string>
+    <string name="tags_clear_input">入力をクリア</string>
+    <string name="tags_create_and_apply">「%1$s」を新規作成して付与</string>
+    <string name="tags_no_match">一致するタグがありません</string>
+    <string name="tags_bulk_apply_title">タグを一括付与</string>
+    <string name="tags_bulk_target">対象: %1$d フォルダ。既存のタグは消さずに追加します。</string>
+    <string name="tags_bulk_apply_count">%1$d 件に付与</string>
+    <string name="tags_filter_title">タグで絞り込み</string>
+    <string name="tags_filter_search_hint">タグ名で検索</string>
+    <string name="tags_filter_any">いずれか (OR)</string>
+    <string name="tags_filter_all">すべて (AND)</string>
+    <string name="tags_empty_filter">タグはまだありません。フォルダの長押しメニューからタグを付与できます。</string>
+    <string name="tags_filter_clear">絞り込み解除</string>
+    <string name="tags_manage_title">タグの管理</string>
+    <string name="tags_empty">タグはまだありません</string>
+    <string name="tags_rename_title">タグ名を変更</string>
+    <string name="tags_delete_title">タグを削除</string>
+    <string name="tags_rename_action">変更</string>
+    <string name="tags_delete_confirm">「%1$s」を削除します。%2$d フォルダの紐付けも外れますが、画像は削除されません。</string>
+
+</resources>

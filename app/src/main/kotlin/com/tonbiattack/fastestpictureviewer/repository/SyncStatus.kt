@@ -1,5 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.repository
 
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
+
 /** 同期要求の種別 */
 enum class SyncMode {
     /** 空なら完全走査、データがあれば差分走査を自動選択する */
@@ -21,7 +23,8 @@ data class SyncStatus(
     val failedVolumeCount: Int = 0,
 
     /** 直近の同期で投稿するエラーメッセージ (問題なければ null) */
-    val errorMessage: String? = null,
+    /** 同期中に起きたことを伝える文言。null なら表示しない */
+    val syncMessage: UserMessage? = null,
 
     /** 直近の同期で新規追加された画像数 */
     val addedCount: Int = 0,

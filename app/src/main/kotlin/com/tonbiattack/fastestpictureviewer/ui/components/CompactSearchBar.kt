@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.tonbiattack.fastestpictureviewer.R
 
 /**
  * 検索バーの高さ (Issue #100)。
@@ -129,7 +131,7 @@ fun CompactSearchBar(
             ) {
                 Icon(
                     Icons.Filled.Close,
-                    contentDescription = "検索をクリア",
+                    contentDescription = stringResource(R.string.search_clear),
                     modifier = Modifier.size(16.dp)
                 )
             }

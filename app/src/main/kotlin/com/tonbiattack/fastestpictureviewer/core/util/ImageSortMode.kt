@@ -1,5 +1,8 @@
 package com.tonbiattack.fastestpictureviewer.core.util
 
+import androidx.annotation.StringRes
+import com.tonbiattack.fastestpictureviewer.R
+
 /**
  * フォルダ内画像一覧の並び順。
  *
@@ -16,12 +19,16 @@ enum class ImageSortMode {
     /** 更新日時の古い順。古い写真から順にたどる */
     DATE_OLDEST;
 
-    /** 表示用のラベル */
-    val label: String
+    /**
+     * 表示用ラベルの文字列リソース (Issue #175)。
+     * 英語・日本語の出し分けは Android のリソース機構に任せる。
+     */
+    @get:StringRes
+    val labelRes: Int
         get() = when (this) {
-            NAME -> "名前順"
-            DATE_NEWEST -> "新しい順"
-            DATE_OLDEST -> "古い順"
+            NAME -> R.string.grid_sort_name
+            DATE_NEWEST -> R.string.grid_sort_date_newest
+            DATE_OLDEST -> R.string.grid_sort_date_oldest
         }
 
     companion object {

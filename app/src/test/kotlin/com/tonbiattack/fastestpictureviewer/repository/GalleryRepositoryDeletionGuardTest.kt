@@ -1,5 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.repository
 
+import org.junit.Assert.assertNotNull
+import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -166,8 +168,10 @@ class GalleryRepositoryDeletionGuardTest {
         )
         empty.sync(SyncMode.FULL, canDelete = true)
 
-        val message = empty.syncStatus.value.errorMessage
-        assertTrue("案内が出ていない", message != null && message.isNotEmpty())
-        assertTrue("個人情報を含む", "/storage" !in message!! && "DCIM" !in message)
+        val message = empty.syncStatus.value.syncMessage
+        assertNotNull("案内が出ていない", message)
+        val text = message!!.resolve(context)
+        assertTrue("案内が空", text.isNotEmpty())
+        assertTrue("個人情報を含む", "/storage" !in text && "DCIM" !in text)
     }
 }

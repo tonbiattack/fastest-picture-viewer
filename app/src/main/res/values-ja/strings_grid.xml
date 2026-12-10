@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  strings_grid の日本語文言 (Issue #175)。
+-->
+<resources>
+
+    <string name="grid_folder_name">フォルダ名</string>
+    <string name="grid_no_search_results">一致する画像がありません</string>
+    <string name="grid_resume_title">前回の位置から表示</string>
+    <string name="grid_resume_on">フォルダを開くと、前回見ていた位置から表示します。</string>
+    <string name="grid_resume_off">フォルダを開くたびに先頭から表示します。</string>
+    <string name="grid_folder_sort_title">このフォルダの並び順</string>
+    <string name="grid_sort_follow_global">全体に従う</string>
+    <string name="grid_global_sort_title">画像の並び順（すべてのフォルダ）</string>
+    <string name="grid_sort_desc_name">ファイル名の自然順（1, 2, 10 の順）で並べます。</string>
+    <string name="grid_sort_desc_newest">更新日時の新しい順で並べます。</string>
+    <string name="grid_sort_desc_oldest">更新日時の古い順で並べます。</string>
+    <string name="grid_columns_landscape">画像一覧の列数 (横向き)</string>
+    <string name="grid_columns_portrait">画像一覧の列数 (縦向き)</string>
+    <string name="grid_columns_current">現在の設定: 縦 %1$d 列 / 横 %2$d 列</string>
+    <string name="grid_columns_note">1〜8列から選択できます。縦向き・横向きそれぞれで保存されます。</string>
+    <string name="grid_pinch_note">写真一覧では2本指のピンチでも列数を変えられます (指を離すとその列数が保存されます)。</string>
+    <string name="grid_folder_sort_override_note">このフォルダだけ「%1$s」で並べます。他のフォルダは全体の設定に従います。</string>
+    <string name="grid_folder_sort_global_note">全体の設定（%1$s）に従っています。このフォルダだけ変えるときは上の選択肢を押してください。</string>
+    <plurals name="grid_column_count">
+        <item quantity="other">%1$d列</item>
+    </plurals>
+
+    <!-- 並び順のラベル (ImageSortMode) -->
+    <string name="grid_sort_name">名前順</string>
+    <string name="grid_sort_date_newest">新しい順</string>
+    <string name="grid_sort_date_oldest">古い順</string>
+
+</resources>
