@@ -252,7 +252,10 @@ fun FolderListScreen(
             title = { Text(stringResource(R.string.folder_exclude_title)) },
             text = {
                 Text(
-                    stringResource(R.string.folder_exclude_message, folder.folderName) +
+                    stringResource(
+                        R.string.folder_exclude_message,
+                        folderNameLabel(folder.folderName)
+                    ) +
                         stringResource(R.string.folder_exclude_note)
                 )
             },
@@ -969,7 +972,7 @@ private fun ResumeFolderCard(
                     model = request,
                     contentDescription = folderNameLabel(folder.folderName),
                     contentScale = ContentScale.Crop,
-                    error = painterResource(R.drawable.ic_broken_image),
+                    error = painterResource(R.drawable.ic_folder),
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -1069,7 +1072,7 @@ private fun FolderGridCell(
                         model = request,
                         contentDescription = folderNameLabel(folder.folderName),
                         contentScale = ContentScale.Crop,
-                        error = painterResource(R.drawable.ic_broken_image),
+                        error = painterResource(R.drawable.ic_folder),
                         // 読めなかった代表画像を通知し、フォルダごと非表示にできるようにする (Issue #77)
                         onError = { onThumbnailError() },
                         modifier = Modifier.fillMaxSize()
