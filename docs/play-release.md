@@ -180,19 +180,66 @@ GitHub Pages で公開済み（Issue #136）。
 3. 段階的公開の割合を決める（初回は 20% など）
 4. 審査に提出
 
+### 5-10. AAB のアップロードを自動化する（任意）
+
+Play Developer API 用のサービスアカウントを作ると、`Play AAB` ワークフローから
+**AAB のアップロードまで自動化**できる。審査への送信は自動化せず、Console で内容を確認してから行う。
+
+#### サービスアカウントの作成
+
+1. Google Cloud Console でプロジェクトを作成（既存でもよい）
+2. 「API とサービス」→「ライブラリ」→ **Google Play Android Developer API** を有効にする
+3. 「IAM と管理」→「サービス アカウント」→ 作成 →「キー」→ JSON を作成してダウンロード
+4. Play Console →「ユーザーと権限」→「新しいユーザーを招待」
+   - メールアドレス: 上のサービスアカウント（`...@....iam.gserviceaccount.com`）
+   - アプリ: Pictobi
+   - 権限: 「アプリのリリース管理」と「ストアの掲載情報の管理」を最小限で付与
+5. GitHub リポジトリ → Settings → Secrets and variables → Actions →
+   `PLAY_SERVICE_ACCOUNT_JSON` に JSON ファイルの**中身全文**を登録
+6. Actions →「Play AAB」→ 実行時に `upload` を true、`track` / `status` を選ぶ
+
+#### 実行例
+
+| 入力 | 意味 |
+| --- | --- |
+| `tag` | リリースの基準タグ（例: `v0.8.2`）。空なら最新タグ |
+| `upload` | true で Play へアップロード。シークレット未設定なら警告してスキップ |
+| `track` | `alpha`（クローズドテスト）/ `internal` / `production` |
+| `status` | `draft`（下書き保存、既定）/ `completed`（審査へ送信） |
+
+#### 注意
+
+- **JSON 鍵はパスワード同等。** リポジトリにコミットせず、Secret にだけ置く。
+- アプリの新規作成・データセーフティ・コンテンツレーティングは API ではできない（Console で行う）。
+- 同じ `versionCode` は再アップロードできない。`scripts/bump-version.ps1` で必ず上げる。
+- **未検証:** このリポジトリには `PLAY_SERVICE_ACCOUNT_JSON` が未登録のため、
+  自動アップロードの経路はまだ実行していない。登録後に一度 `status: draft` で試す。
+
 ## 6. 公開後の運用
 
 ### 更新の流れ
 
 ```powershell
 # 1. versionCode を上げて AAB を作る
-powershell -ExecutionPolicy Bypass -File scripts\build-aab.ps1 -VersionCode 2 -VersionName 0.2.0
+powershell -ExecutionPolicy Bypass -File scripts\bump-version.ps1 -Part patch
+powershell -ExecutionPolicy Bypass -File scripts\build-aab.ps1
 
 # 2. Play Console で新しいリリースを作成し、AAB をアップロード
+#    （5-10 章のサービスアカウントを設定済みなら Actions の「Play AAB」で自動化できる）
 # 3. 段階的に公開
 ```
 
 `versionCode` は**必ず前回より大きく**する。同じ値はアップロードできない。
+
+### 現在の公開状況
+
+| トラック | バージョン | 状態 |
+| --- | --- | --- |
+| クローズド テスト（alpha） | 802 (0.8.2) | 2026-12-11 にアップロード、審査待ち |
+| 内部テスト | 601 (0.6.1) | 公開済み（更新していない） |
+
+クローズド テストのテスターは 12 人以上が参加済み（初回起動 12 台）。
+本番公開の前提条件（クローズドテストの期間・人数）は Play Console の案内で確認する。
 
 ### ロールバック
 
@@ -221,9 +268,11 @@ Play は一度公開したバージョンを取り下げられない。
 - [ ] Play Console の開発者登録・本人確認・支払い（オーナー）
 - [x] プライバシーポリシーの公開 URL 化
       → https://tonbiattack.github.io/fastest-picture-viewer/privacy.html
-- [ ] 内部テストでの実機インストールと主要機能の確認
+- [x] クローズドテスト（alpha）への v0.8.2 アップロード（2026-12-11、審査待ち）
+- [ ] 内部テストでの実機インストールと主要機能の確認（内部テストは 0.6.1 のまま）
 - [ ] クローズドテストの要否確認（アカウント種別による）
 - [ ] 本番公開の申請
 - [ ] OPPO Reno13 A 以外の端末での動作確認（可能なら）
 - [ ] リリース署名済み APK を実機へ入れての動作確認
       （debug 署名と衝突するため、未実施）
+- [ ] Play への自動アップロード（`PLAY_SERVICE_ACCOUNT_JSON` 未登録のため未検証）

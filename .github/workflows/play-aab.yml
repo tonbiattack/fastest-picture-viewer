@@ -6,6 +6,11 @@
 #   2. 完了後、実行ページの Artifacts から pictobi-aab を取得
 #   3. Play Console のクローズドテストでその AAB をアップロードする（docs/play-release.md）
 #
+# upload=true で実行すると、ビルドした AAB を Play Developer API でそのままアップロードする。
+# そのためにはシークレット PLAY_SERVICE_ACCOUNT_JSON（サービスアカウントの JSON 全文）が必要。
+# 未設定ならアップロードはスキップし、Artifacts だけ残る（従来どおり手動アップロード）。
+# サービスアカウントの作り方は docs/play-release.md 5-10 章。
+#
 # 署名は Release ワークフローと同じシークレット（SIGNING_*）を使う。
 # 同じ鍵で署名するので、Play 経由の更新と Obtainium 経由の更新が両立する。
 name: Play AAB
@@ -18,6 +23,28 @@ on:
         required: false
         type: string
         default: ''
+      upload:
+        description: 'Play へ自動アップロードする（PLAY_SERVICE_ACCOUNT_JSON が必要）'
+        required: false
+        type: boolean
+        default: false
+      track:
+        description: 'アップロード先のトラック'
+        required: false
+        type: choice
+        options:
+          - alpha
+          - internal
+          - production
+        default: alpha
+      status:
+        description: 'draft は下書き保存（審査送信は手動）、completed は審査へ送信'
+        required: false
+        type: choice
+        options:
+          - draft
+          - completed
+        default: draft
   push:
     tags:
       - 'v*'
@@ -30,6 +57,10 @@ jobs:
     name: Build signed AAB
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
+    # アップロードの可否判定に使う。シークレットは env 経由でしか if から参照できない
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
     steps:
       - name: Checkout
@@ -143,6 +174,25 @@ jobs:
           path: dist/*.aab
           retention-days: 30
           if-no-files-found: error
+
+      # Play Developer API でのアップロード。upload=true かつシークレットがあるときだけ動く。
+      # 署名検証を通った AAB だけを上げるので、順序はこの位置（Upload AAB の後）にする。
+      - name: Upload to Google Play
+        if: ${{ inputs.upload && env.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        uses: r0adkll/upload-google-play@v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.tonbiattack.fastestpictureviewer
+          releaseFiles: dist/Pictobi-${{ steps.version.outputs.versionName }}.aab
+          track: ${{ inputs.track }}
+          status: ${{ inputs.status }}
+          # draft のときは審査に送信しない（Console で内容を確認してから手動で送信する）
+          changesNotSentForReview: ${{ inputs.status == 'draft' }}
+
+      - name: Skip Play upload (no credentials)
+        if: ${{ inputs.upload && env.PLAY_SERVICE_ACCOUNT_JSON == '' }}
+        run: |
+          echo "::warning::PLAY_SERVICE_ACCOUNT_JSON が未設定のため Play へのアップロードをスキップしました。docs/play-release.md 5-10 章を参照してください"
 
       - name: Upload test reports
         if: failure()
