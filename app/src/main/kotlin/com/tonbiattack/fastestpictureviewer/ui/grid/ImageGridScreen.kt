@@ -380,6 +380,11 @@ fun ImageGridScreen(
                                 state = gridState,
                                 // 右端の FastScroller と重ならないよう終端に余白を確保する
                                 contentPadding = PaddingValues(end = 20.dp),
+                                // セル同士の隙間はグリッド側で確保する。セルごとに
+                                // Modifier.padding を付けると、その分だけレイヤが増えて
+                                // スクロール中の描画が重くなる (Issue #183)
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 itemsIndexed(
@@ -405,7 +410,6 @@ fun ImageGridScreen(
                                     Box(
                                         modifier = Modifier
                                             .aspectRatio(1f)
-                                            .padding(1.dp)
                                     ) {
                                         AsyncImage(
                                             model = request,
@@ -430,13 +434,25 @@ fun ImageGridScreen(
                                         )
                                         // 右上の星でお気に入りを直接切り替える。
                                         // 6列などセルが小さい場合は星を縮小して画像を隠しすぎないようにする。
-                                        IconButton(
-                                            onClick = {
-                                                viewModel.toggleFavorite(image.id, isFavorite)
-                                            },
+                                        //
+                                        // IconButton ではなく clickable な Box にする。IconButton は
+                                        // リップル・最小タッチ領域・Surface を毎セル積むため、
+                                        // 8 列で百数十セルが同時に見えるグリッドではスクロール時の
+                                        // 合成コストになる (Issue #183)
+                                        Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
                                                 .size(starMetrics.buttonSize)
+                                                .clickable(
+                                                    onClickLabel = if (isFavorite) {
+                                                        stringResource(R.string.common_favorite_remove)
+                                                    } else {
+                                                        stringResource(R.string.common_favorite_add)
+                                                    }
+                                                ) {
+                                                    viewModel.toggleFavorite(image.id, isFavorite)
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Box(
                                                 modifier = Modifier

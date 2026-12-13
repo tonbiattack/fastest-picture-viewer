@@ -4,6 +4,11 @@
 #   1. app/build.gradle.kts は変更不要（タグから versionCode / versionName を決める）
 #   2. git tag v0.3.0 && git push origin v0.3.0
 #
+# リリースを作らずに署名済み APK だけ欲しいとき（実機での性能比較など）:
+#   Actions > Release > Run workflow で publish=false のまま実行する。
+#   ビルドした APK は Artifact として保存され、GitHub Release は作られない。
+#   versionName を空にすると app/build.gradle.kts の defaultVersionName を使う。
+#
 # 必要なリポジトリシークレット（Settings > Secrets and variables > Actions）:
 #   SIGNING_KEYSTORE_BASE64  : リリース鍵 (.jks) を base64 にしたもの
 #   SIGNING_STORE_PASSWORD   : キーストアのパスワード
@@ -17,10 +22,21 @@ on:
   push:
     tags:
       - 'v*'
+  # 検証用 APK だけを作る経路。publish=false なら Release を作らない
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'GitHub Release を作成する（検証用 APK だけなら false）'
+        type: boolean
+        default: false
+      versionName:
+        description: 'バージョン名（空なら app/build.gradle.kts の defaultVersionName）'
+        type: string
+        required: false
 
 # 同じタグで二重に走らせない
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 permissions:
@@ -53,16 +69,31 @@ jobs:
 
       # タグからバージョンを決める。v0.2.0 なら versionName=0.2.0 / versionCode=200
       # versionCode は major*10000 + minor*100 + patch で単調増加させる
-      - name: Resolve version from tag
+      # workflow_dispatch（検証用 APK）ではタグが無いため、入力か defaultVersionName を使う
+      - name: Resolve version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.versionName }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG=""
+            VERSION="${INPUT_VERSION:-}"
+            if [ -z "$VERSION" ]; then
+              VERSION="$(sed -n 's/.*defaultVersionName = "\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+            fi
+            if [ -z "$VERSION" ]; then
+              echo "::error::versionName の入力も defaultVersionName も見つかりません"
+              exit 1
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          fi
 
           # v1.2.3 形式だけを受け付ける（打ち間違いで壊れた APK を出さない）
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::タグ '$TAG' は v<major>.<minor>.<patch> 形式ではありません"
+            echo "::error::'$VERSION' は <major>.<minor>.<patch> 形式ではありません"
             exit 1
           fi
 
@@ -72,7 +103,7 @@ jobs:
           echo "versionName=$VERSION" >> "$GITHUB_OUTPUT"
           echo "versionCode=$CODE" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "リリース: $VERSION (versionCode=$CODE)"
+          echo "リリース: $VERSION (versionCode=$CODE) タグ: ${TAG:-なし}"
 
       # 壊れたコードを配布しないよう、リリース前にもテストを通す
       - name: Unit tests
@@ -137,7 +168,17 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk \
              "dist/Pictobi-${{ steps.version.outputs.versionName }}.apk"
 
+      # 検証用ビルド（publish=false）では Release を作らず APK だけ残す
+      - name: Upload APK artifact
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictobi-apk-${{ steps.version.outputs.versionName }}
+          path: dist/Pictobi-${{ steps.version.outputs.versionName }}.apk
+          retention-days: 14
+
       - name: Create GitHub Release
+        if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
