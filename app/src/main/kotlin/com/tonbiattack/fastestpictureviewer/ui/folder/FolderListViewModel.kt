@@ -343,14 +343,10 @@ class FolderListViewModel(
     private val rescanHintDismissed = MutableStateFlow(false)
 
     /**
-     * バックアップのリマインドを先送りした期限 (Issue #108)。0 なら先送りしていない。
+     * バックアップの書き出し状況。null ならリマインドしない
      *
-     * メモリ上だけに持つ。アプリを再起動すると期限が消えるが、
-     * 再起動のたびにバナーが出るのは煩わしいため、期限は SharedPreferences に置く。
+     * 先送りの期限もこの中に入っているため、アプリを再起動しても期限が保たれる (Issue #108)。
      */
-    private val backupSnoozedUntil = MutableStateFlow(0L)
-
-    /** バックアップの書き出し状況。null ならリマインドしない */
     private val backupStatus = backupStatusStore?.status ?: MutableStateFlow(BackupStatus())
 
     init {
@@ -394,9 +390,9 @@ class FolderListViewModel(
                             viewSettings.showStaleMediaNotice,
                             staleImageCount,
                             staleNoticeDismissed,
-                            combine(rescanHintDismissed, backupStatus, backupSnoozedUntil) {
-                                    dismissed, backup, snoozed ->
-                                Triple(dismissed, backup, snoozed)
+                            combine(rescanHintDismissed, backupStatus) {
+                                    dismissed, backup ->
+                                Pair(dismissed, backup)
                             }
                         ) { show, showStale, stale, staleDismissed, rest ->
                             BackupExtras(
@@ -406,7 +402,7 @@ class FolderListViewModel(
                                 staleNoticeDismissed = staleDismissed,
                                 rescanDismissed = rest.first,
                                 backupStatus = rest.second,
-                                backupSnoozedUntilSec = rest.third
+                                backupSnoozedUntilSec = rest.second.snoozedUntilSec
                             )
                         }
                     ) { filter, restore, resume, allTags, extras ->
@@ -571,16 +567,16 @@ class FolderListViewModel(
     /**
      * バックアップのリマインドを先送りする (Issue #108)。
      *
-     * 次に出すまでの期限をメモリに持つ。アプリを再起動すると期限が消えるが、
-     * 再起動のたびにバナーが出るのは煩わしいため、期限は SharedPreferences に置く。
+     * 期限は保存先 (SharedPreferences) に持つため、アプリを再起動しても
+     * 期限まではバナーが出ない。
      */
     fun snoozeBackupReminder() {
-        backupSnoozedUntil.value = BackupReminder.snoozeUntil(nowSeconds())
+        backupStatusStore?.snooze(BackupReminder.snoozeUntil(nowSeconds()))
     }
 
     /** バックアップ画面を開いたことを記録し、リマインドを閉じる (Issue #108) */
     fun onBackupScreenOpened() {
-        backupSnoozedUntil.value = 0L
+        backupStatusStore?.snooze(0L)
     }
 
     private fun loadScrollRestore(mode: FolderSortMode) {

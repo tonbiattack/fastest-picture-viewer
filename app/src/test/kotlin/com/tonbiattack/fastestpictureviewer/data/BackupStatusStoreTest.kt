@@ -111,4 +111,47 @@ class BackupStatusStoreTest {
 
         assertTrue(store.status.value.hasChangesSinceExport)
     }
+
+    @Test
+    fun `先送りの期限を記録でき再起動しても残る`() {
+        newStore().snooze(untilSec = 1_700_600_000L)
+
+        // 別インスタンス = アプリの再起動に相当
+        val restarted = newStore().status.value
+
+        assertEquals(1_700_600_000L, restarted.snoozedUntilSec)
+        assertTrue("再起動後に先送り中と判定されない", restarted.isSnoozed(1_700_000_000L))
+        assertFalse("期限を過ぎても先送り中と判定される", restarted.isSnoozed(1_700_600_000L))
+    }
+
+    @Test
+    fun `先送りは0で解除できる`() {
+        val store = newStore()
+        store.snooze(untilSec = 1_700_600_000L)
+
+        store.snooze(untilSec = 0L)
+
+        assertEquals(0L, store.status.value.snoozedUntilSec)
+        assertFalse(store.status.value.isSnoozed(1_700_000_000L))
+    }
+
+    @Test
+    fun `書き出しに成功すると先送りが解除される`() {
+        val store = newStore()
+        store.markChanged()
+        store.snooze(untilSec = 1_700_600_000L)
+
+        store.markExported(atSec = 1_700_000_000L)
+
+        assertEquals(0L, store.status.value.snoozedUntilSec)
+    }
+
+    @Test
+    fun `負の先送り時刻は0として扱う`() {
+        val store = newStore()
+
+        store.snooze(untilSec = -100L)
+
+        assertEquals(0L, store.status.value.snoozedUntilSec)
+    }
 }
