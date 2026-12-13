@@ -18,6 +18,7 @@
 | `connect-remote-adb.ps1` | Tailscale 経由で複数端末に adb 接続する |
 | `benchmark.ps1` | 起動・復帰・フォルダ遷移の性能計測（P50/P95）。詳細は [benchmark.md](benchmark.md) |
 | `viewer-benchmark.ps1` | ビューアのスワイプ応答（ドラッグ開始→ページ描画）の計測。詳細は [benchmark.md](benchmark.md#8-ビューアのスワイプ応答issue-101) |
+| `perf-compare/*` | 他社ギャラリーアプリとの比較計測（起動・描画・ジャンク・画像オープン・メモリ）。詳細は [perf-compare/README.md](../scripts/perf-compare/README.md) |
 | `ui_dump.py` | 取得した UI XML の要素一覧（UTF-8 表示用） |
 | `ui_find.py` | 取得した UI XML から指定文字列の要素と中央座標を表示 |
 | `ui_switches.py` | UI XML から `checkable` な要素の `checked` 状態を一覧表示 |
