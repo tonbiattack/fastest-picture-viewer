@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
+import com.tonbiattack.fastestpictureviewer.data.AutoExportCoordinator
+import com.tonbiattack.fastestpictureviewer.data.AutoExportState
+import com.tonbiattack.fastestpictureviewer.data.AutoExportStore
 import com.tonbiattack.fastestpictureviewer.data.BackupData
 import com.tonbiattack.fastestpictureviewer.data.BackupError
 import com.tonbiattack.fastestpictureviewer.data.BackupJson
@@ -78,7 +81,18 @@ class BackupViewModel(
      */
     private val backupStatusStore: BackupStatusStore? = null,
     /** 現在時刻 (テスト差し替え用) */
-    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 }
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    /**
+     * 自動書き出しの設定 (Issue #191)。null なら自動書き出しの節を表示しない。
+     */
+    private val autoExportStore: AutoExportStore? = null,
+    /**
+     * 自動書き出しの実行 (Issue #191)。
+     *
+     * 設定を変えた直後に一度だけ実行を試みるために使う。
+     * 実際の書き込みは IO 側で行うため、画面は待たされない。
+     */
+    private val autoExportCoordinator: AutoExportCoordinator? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BackupUiState())
@@ -126,9 +140,37 @@ class BackupViewModel(
         }.getOrNull()?.let { UserMessage.Text(R.string.backup_last_export, it) }
     }
 
+    /**
+     * 自動書き出しの状態 (Issue #191)。null なら画面に節を出さない。
+     */
+    val autoExportState: StateFlow<AutoExportState>? get() = autoExportStore?.state
+
+    /**
+     * 保存先フォルダを設定する (Issue #191)。
+     *
+     * 選んだ時点で自動書き出しを有効にし、条件を満たせばすぐ 1 回書き出す。
+     * 保存先が使えない場合は Coordinator が一度だけ知らせて自動書き出しを止める。
+     */
+    fun setAutoExportDestination(uri: String, name: String?) {
+        val store = autoExportStore ?: return
+        store.setDestination(uri, name)
+        store.setEnabled(true)
+        autoExportCoordinator?.scheduleCheck(viewModelScope)
+    }
+
+    /** 自動書き出しの有効/無効を切り替える (Issue #191) */
+    fun setAutoExportEnabled(enabled: Boolean) {
+        autoExportStore?.setEnabled(enabled)
+        if (enabled) autoExportCoordinator?.scheduleCheck(viewModelScope)
+    }
+
+    /** 保存先フォルダの設定を解除する (Issue #191) */
+    fun clearAutoExportDestination() {
+        autoExportStore?.clearDestination()
+    }
+
     /** 現在のデータを JSON にして [output] へ書く */
-    fun export(output: OutputStream) {
-        viewModelScope.launch {
+    fun export(output: OutputStream) {        viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true, error = null, message = null) }
             try {
                 val data = withContext(ioDispatcher) {

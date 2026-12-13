@@ -71,7 +71,7 @@ Each release bumps both the version tag and the APK `versionCode`, so Obtainium 
 | Viewer | Swipe between images, double-tap to zoom, page scrubber, random jump, image info, share |
 | Slideshow | 1 / 2 / 3 / 5 / 10 / 15 / 30 second intervals with pause and step controls |
 | Tags | Tag folders and filter with AND / OR combinations, including bulk tagging from search results |
-| Backup | Export and restore tags, favorites, excluded folders, and display settings as JSON |
+| Backup | Export and restore tags, favorites, excluded folders, and display settings as JSON. Choose a destination folder to keep the latest 5 generations automatically, once a day at launch |
 
 ## Requirements
 

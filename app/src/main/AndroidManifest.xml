@@ -12,6 +12,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- 自動書き出しの失敗を通知で知らせる (Issue #191)。無くても書き出しは動く -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".FastestPictureViewerApplication"
         android:allowBackup="true"
