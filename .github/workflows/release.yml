@@ -74,9 +74,10 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "リリース: $VERSION (versionCode=$CODE)"
 
-      # 壊れたコードを配布しないよう、リリース前にもテストを通す
+      # 壊れたコードを配布しないよう、リリース前にもテストを通す。
+      # キャッシュと再試行は共通アクションにまとめてある (Issue #185)
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+        uses: ./.github/actions/unit-tests
 
       - name: Decode keystore
         env:

@@ -109,9 +109,10 @@ jobs:
           echo "versionCode=$CODE" >> "$GITHUB_OUTPUT"
           echo "Play 用 AAB: $VERSION (versionCode=$CODE)"
 
-      # 壊れたコードをストアに出さないよう、ビルド前にもテストを通す
+      # 壊れたコードをストアに出さないよう、ビルド前にもテストを通す。
+      # キャッシュと再試行は共通アクションにまとめてある (Issue #185)
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
+        uses: ./.github/actions/unit-tests
 
       - name: Decode keystore
         env:
