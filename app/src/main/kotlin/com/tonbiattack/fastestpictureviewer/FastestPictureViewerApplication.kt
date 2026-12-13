@@ -334,10 +334,6 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
     /**
      * サムネイル中心のため、メモリは画面表示分、ディスクはアプリキャッシュの一部に制限する。
      * 元画像の複製は保存せず、Coil が縮小デコードした結果のみキャッシュする。
-     *
-     * クロスフェードは有効にしない。一覧をスクロールすると新しいサムネイルが次々と
-     * 読み込まれるが、1 枚ごとにフェードを走らせるとスクロール中にメインスレッドの
-     * 無効化が増え、引っかかりの原因になる。すぐ表示する方が一覧の体感も速い。
      */
     private fun buildImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
@@ -352,5 +348,6 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
                     .maxSizePercent(0.03)
                     .build()
             }
+            .crossfade(true)
             .build()
 }

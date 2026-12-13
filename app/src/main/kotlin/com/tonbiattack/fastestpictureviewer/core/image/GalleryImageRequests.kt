@@ -37,9 +37,6 @@ fun galleryImageRequest(
         .data(uri)
         .memoryCacheKey(cacheKey)
         .diskCacheKey(cacheKey)
-        // 一覧のサムネイルは画面表示用に縮小できればよく、原寸一致は要求しない。
-        // サイズを厳密に合わせるとデコードが遅くなるため INEXACT にする (Issue #183)
-        .precision(Precision.INEXACT)
 
     if (widthPx != null && heightPx != null) {
         builder.size(widthPx, heightPx)
