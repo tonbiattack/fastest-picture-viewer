@@ -29,4 +29,19 @@
     <string name="backup_restore_warning_folder">注意: 復元しても、フォルダの場所や名前が変わっている場合は紐付きません。</string>
     <string name="backup_restore_warning_uri">画像のお気に入りは端末ごとに URI が変わるため、引き継げないことがあります。</string>
 
+    <!-- 自動書き出し (Issue #191) -->
+    <string name="auto_export_heading">自動書き出し</string>
+    <string name="auto_export_description">保存先フォルダを選ぶと、1日1回まで自動で書き出します。新しい %1$d 件を残し、古いものは消します。</string>
+    <string name="auto_export_choose">保存先フォルダを選ぶ</string>
+    <string name="auto_export_change">保存先を変更</string>
+    <string name="auto_export_destination">保存先: %1$s</string>
+    <string name="auto_export_enable">自動書き出しを有効にする</string>
+    <string name="auto_export_last">最終自動書き出し: %1$s</string>
+    <string name="auto_export_error">前回の自動書き出しに失敗したため停止しました。保存先を確認して、もう一度有効にしてください。</string>
+    <string name="auto_export_need_destination">先に保存先フォルダを選んでください。</string>
+    <string name="auto_export_failed_title">バックアップの自動書き出しに失敗しました</string>
+    <string name="auto_export_failed_body">保存先を使えないため自動書き出しを停止しました。バックアップ画面で保存先を確認してください。</string>
+    <string name="auto_export_channel_name">バックアップの自動書き出し</string>
+    <string name="auto_export_channel_description">自動書き出しに失敗したときに知らせます。</string>
+
 </resources>

@@ -1,11 +1,18 @@
 package com.tonbiattack.fastestpictureviewer.ui.backup
 
+import android.Manifest
+import android.content.ContentResolver
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,21 +34,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tonbiattack.fastestpictureviewer.data.BackupData
-import androidx.compose.ui.res.stringResource
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.ui.text
+import com.tonbiattack.fastestpictureviewer.data.AutoExportCoordinator
+import com.tonbiattack.fastestpictureviewer.data.BackupData
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * 復元前の確認ダイアログ (Issue #111)。
@@ -129,6 +142,36 @@ fun BackupScreen(
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val context = LocalContext.current
     val resolver = context.contentResolver
+
+    // 自動書き出しの保存先フォルダを選ぶ (Issue #191)。
+    // 再起動後も使えるように、選んだ時点で書き込み権限を保持しておく
+    val treeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            resolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+        viewModel.setAutoExportDestination(uri.toString(), folderDisplayName(resolver, uri))
+    }
+
+    // 通知の許可 (Issue #191)。断られても書き出し自体は続ける
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+    val requestNotificationPermission = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val autoExportState = viewModel.autoExportState?.collectAsStateWithLifecycle()?.value
 
     // 書き出し先を選ぶ
     val createLauncher = rememberLauncherForActivityResult(
@@ -262,6 +305,87 @@ fun BackupScreen(
                     }
                 }
 
+                // 自動書き出し (Issue #191)。保存先を決めておくと、
+                // アプリ起動時に 1 日 1 回だけ新しい世代を残す
+                if (autoExportState != null) {
+                    Spacer(Modifier.height(20.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(R.string.auto_export_heading), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.auto_export_description, AutoExportCoordinator.DEFAULT_RETENTION),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    val destinationLabel = autoExportState.destinationName ?: autoExportState.destinationUri
+                    if (destinationLabel != null) {
+                        Text(
+                            stringResource(R.string.auto_export_destination, destinationLabel),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    OutlinedButton(
+                        onClick = { treeLauncher.launch(null) },
+                        enabled = !state.isExporting && !state.isImporting && state.pendingImport == null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            stringResource(
+                                if (autoExportState.hasDestination) {
+                                    R.string.auto_export_change
+                                } else {
+                                    R.string.auto_export_choose
+                                }
+                            )
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.auto_export_enable),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (!autoExportState.hasDestination) {
+                                Text(
+                                    stringResource(R.string.auto_export_need_destination),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = autoExportState.enabled,
+                            onCheckedChange = { enabled ->
+                                // 失敗を通知で知らせるため、有効化の前に許可を求める
+                                if (enabled) requestNotificationPermission()
+                                viewModel.setAutoExportEnabled(enabled)
+                            },
+                            enabled = autoExportState.hasDestination
+                        )
+                    }
+                    autoExportLastLabel(autoExportState.lastExportedAtSec)?.let { label ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (autoExportState.hasError) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.auto_export_error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(20.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
@@ -323,4 +447,39 @@ fun BackupScreen(
             }
         }
     }
+}
+
+/**
+ * SAF で選んだフォルダの表示名を引く (Issue #191)。
+ *
+ * 引けなければ null を返し、画面は Uri をそのまま表示する。
+ * 表示名は目印でしかないため、取れないことで保存先の設定を失敗させない。
+ */
+private fun folderDisplayName(resolver: ContentResolver, treeUri: Uri): String? = runCatching {
+    val docUri = DocumentsContract.buildDocumentUriUsingTree(
+        treeUri,
+        DocumentsContract.getTreeDocumentId(treeUri)
+    )
+    resolver.query(
+        docUri,
+        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+}.getOrNull()
+
+/**
+ * 自動書き出しの最終実行日時の表示 (Issue #191)。
+ *
+ * 一度も実行していなければ null を返し、行ごと出さない。
+ */
+private fun autoExportLastLabel(epochSec: Long): String? {
+    if (epochSec <= 0L) return null
+    return runCatching {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            .format(Date(epochSec * 1000))
+    }.getOrNull()
 }

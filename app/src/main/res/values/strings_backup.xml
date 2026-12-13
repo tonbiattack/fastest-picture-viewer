@@ -30,4 +30,19 @@
     <string name="backup_restore_warning_folder">Note: after restoring, links may break if folders moved or were renamed.</string>
     <string name="backup_restore_warning_uri">Favorite images may not carry over because image URIs differ per device.</string>
 
+    <!-- 自動書き出し (Issue #191) -->
+    <string name="auto_export_heading">Automatic export</string>
+    <string name="auto_export_description">Choose a destination folder to export automatically up to once a day. The latest %1$d files are kept and older ones are removed.</string>
+    <string name="auto_export_choose">Choose destination folder</string>
+    <string name="auto_export_change">Change destination</string>
+    <string name="auto_export_destination">Destination: %1$s</string>
+    <string name="auto_export_enable">Enable automatic export</string>
+    <string name="auto_export_last">Last automatic export: %1$s</string>
+    <string name="auto_export_error">The last automatic export failed, so it was stopped. Check the destination and enable it again.</string>
+    <string name="auto_export_need_destination">Choose a destination folder first.</string>
+    <string name="auto_export_failed_title">Automatic backup export failed</string>
+    <string name="auto_export_failed_body">The destination folder is unavailable, so automatic export was stopped. Check Backup settings.</string>
+    <string name="auto_export_channel_name">Automatic backup export</string>
+    <string name="auto_export_channel_description">Tells you when an automatic backup export fails.</string>
+
 </resources>

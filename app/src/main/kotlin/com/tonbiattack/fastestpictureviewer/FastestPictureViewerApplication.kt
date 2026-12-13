@@ -7,10 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.tonbiattack.fastestpictureviewer.data.AndroidAutoExportNotifier
 import com.tonbiattack.fastestpictureviewer.data.AppDatabase
 import com.tonbiattack.fastestpictureviewer.data.AutoBackupStore
 import com.tonbiattack.fastestpictureviewer.data.AutoBackupInstallState
 import com.tonbiattack.fastestpictureviewer.data.AutoBackupCoordinator
+import com.tonbiattack.fastestpictureviewer.data.AutoExportCoordinator
+import com.tonbiattack.fastestpictureviewer.data.AutoExportStore
 import com.tonbiattack.fastestpictureviewer.data.BackupRepository
 import com.tonbiattack.fastestpictureviewer.data.BackupStatusStore
 import com.tonbiattack.fastestpictureviewer.data.ContentResolverReadableProbe
@@ -18,6 +21,8 @@ import com.tonbiattack.fastestpictureviewer.data.DatabaseReset
 import com.tonbiattack.fastestpictureviewer.data.InitialBackupPromptStore
 import com.tonbiattack.fastestpictureviewer.data.LastViewedStore
 import com.tonbiattack.fastestpictureviewer.data.MediaStoreScanner
+import com.tonbiattack.fastestpictureviewer.data.SafAutoExportDirectory
+import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesAutoExportStore
 import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesLastViewedStore
 import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesBackupStatusStore
 import com.tonbiattack.fastestpictureviewer.data.ViewSettingsBackupAccess
@@ -80,6 +85,12 @@ class AppContainer(
      */
     val backupStatusStore: BackupStatusStore = SharedPreferencesBackupStatusStore(context)
 
+    /**
+     * 自動書き出しの設定 (Issue #191)。
+     * 保存先フォルダ・有効/無効・最終実行日時・最後の失敗だけを持つ。
+     */
+    val autoExportStore: AutoExportStore = SharedPreferencesAutoExportStore(context)
+
     /** フォルダ一覧の列数など、画面設定の永続化 */
     val folderViewSettings: FolderViewSettings = SharedPreferencesFolderViewSettings(context)
 
@@ -128,6 +139,25 @@ class AppContainer(
                 android.util.Log.e("AutoBackup", "failed to update the automatic backup copy")
             }
         }
+    )
+
+    /**
+     * 保存先フォルダへの自動書き出し (Issue #191)。
+     *
+     * アプリ起動時に 1 日 1 回だけ、変更があれば新しい世代を書き出す。
+     * 起動経路を塞がないよう、必ず appScope の IO から呼ぶ。
+     */
+    val autoExportCoordinator: AutoExportCoordinator = AutoExportCoordinator(
+        store = autoExportStore,
+        source = backupRepository,
+        directoryFactory = { uri ->
+            runCatching {
+                SafAutoExportDirectory(context.contentResolver, android.net.Uri.parse(uri))
+            }.getOrNull()
+        },
+        appVersionName = { BuildConfig.VERSION_NAME },
+        backupStatusStore = backupStatusStore,
+        notifier = AndroidAutoExportNotifier(context)
     )
 
     val repository: GalleryRepository =
@@ -195,7 +225,10 @@ class AppContainer(
                     BackupViewModel(
                         backupRepository = backupRepository,
                         appVersionName = BuildConfig.VERSION_NAME,
-                        backupStatusStore = backupStatusStore
+                        backupStatusStore = backupStatusStore,
+                        // 自動書き出しの設定と実行 (Issue #191)
+                        autoExportStore = autoExportStore,
+                        autoExportCoordinator = autoExportCoordinator
                     )
                 else -> throw IllegalArgumentException("Unknown ViewModel: $modelClass")
             } as T
@@ -215,9 +248,18 @@ class AppContainer(
         }
     }
 
+    /**
+     * 保存先フォルダへの自動書き出しを、条件を満たすときだけ実行する (Issue #191)。
+     *
+     * 起動直後に呼ぶ。保存先が未設定、前回から 1 日未満、変更なしのいずれかなら
+     * すぐ戻る。設定が無効な既定状態では SAF にも触らない。
+     */
+    fun scheduleAutoExport(scope: kotlinx.coroutines.CoroutineScope) {
+        autoExportCoordinator.scheduleCheck(scope)
+    }
+
     /** 手動復元を含む DB 変更と各設定変更を、控えの更新につなぐ。 */
-    fun observeAutoBackupChanges(scope: kotlinx.coroutines.CoroutineScope) {
-        database.invalidationTracker.addObserver(object : androidx.room.InvalidationTracker.Observer(
+    fun observeAutoBackupChanges(scope: kotlinx.coroutines.CoroutineScope) {        database.invalidationTracker.addObserver(object : androidx.room.InvalidationTracker.Observer(
             "tags", "folder_tags", "favorite_folders", "favorite_images", "excluded_folders"
         ) {
             override fun onInvalidated(tables: Set<String>) {
@@ -299,6 +341,8 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
         appScope.launch(Dispatchers.IO) {
             created.restoreFromAutoBackupIfNeeded(appScope)
             created.observeAutoBackupChanges(appScope)
+            // 起動が落ち着いてから、条件を満たすときだけ自動書き出しする (Issue #191)
+            created.scheduleAutoExport(appScope)
         }
     }
 
