@@ -16,13 +16,19 @@
 #          終了コード 1 で中止し、検証を続行させない。
 #            - 端末情報 (model / Android / API / serial)
 #            - アプリのバージョン・署名情報 (dumpsys package)
-#            - shared_prefs/*.xml の中身 (run-as)
+#            - 表示設定の控え。次のどちらかが取れればよい（片方だけでよい）
+#                a) shared_prefs/*.xml の中身 (run-as。デバッグ署名のときだけ可能)
+#                b) アプリ内バックアップ JSON の settings (リリース署名でも取れる)
+#              OPPO Reno13 A の実利用アプリはリリース署名で run-as が使えないため、
+#              b) を必須を満たす代替として認めている。JSON は人による書き出しが要るので、
+#              どちらも無ければ中止する（黙って続行しない）。
 #   任意 = 端末や PC の環境によって取得できないことがあるもの。取得できなくても
 #          警告を出して検証を続行できる。
+#            - shared_prefs/*.xml の中身 (リリース署名では run-as が使えない)
 #            - インストール済み APK の退避と証明書 SHA-256 (apksigner が無いことがある)
 #            - DB の主要テーブル件数 (端末に sqlite3 が無いことがある)
 #            - DB ファイルのサイズ
-#            - アプリ内バックアップ JSON (SAF で人が書き出す必要がある)
+#            - アプリ内バックアップ JSON そのもの (SAF で人が書き出す必要がある)
 #            - MediaStore の画像件数 (権限や MediaStore の状態に依存する)
 #
 #   DB 全体の pull は約 300MB あり、時間と容量の面で毎回は行わない。
@@ -86,9 +92,15 @@ function Show-Usage {
                      （DB は約 300MB。時間と容量を使ってよいときだけ Pull を指定）
 
 退避する内容:
-  必須: 端末情報 / アプリのバージョン・署名情報 / shared_prefs/*.xml
-  任意: インストール済み APK と証明書 SHA-256 / DB のテーブル件数 /
-        DB ファイルのサイズ / アプリ内バックアップ JSON / 画像件数
+  必須: 端末情報 / アプリのバージョン・署名情報 /
+        表示設定の控え（shared_prefs/*.xml か、アプリ内バックアップ JSON の settings）
+  任意: shared_prefs/*.xml（リリース署名では取れない）/ インストール済み APK と
+        証明書 SHA-256 / DB のテーブル件数 / DB ファイルのサイズ /
+        アプリ内バックアップ JSON / 画像件数
+
+  リリース署名のアプリでは run-as が使えず shared_prefs を読めない。
+  その場合はアプリのバックアップ画面で書き出した JSON を
+  /sdcard/Download などに置いておけば、その settings を控えとして使う。
 
 終了コード:
   0 = 必須項目をすべて退避
@@ -297,24 +309,101 @@ function Get-ApkCertSha256 {
     return [pscustomobject]@{ Ok = $true; Reason = ''; Digests = $digests }
 }
 
+# アプリ内バックアップ JSON から表示設定だけを抜き出す (Issue #111)
+#
+# リリース署名のアプリでは run-as が使えず shared_prefs を読めない。
+# その場合はアプリのバックアップ画面で書き出した JSON の settings を
+# 「表示設定の控え」の代替にする。
+# フォルダのパスなどの個人情報は新しいファイルには書き出さず、件数だけを控える
+# （JSON 本体はそのまま backup-json/ に退避済み）。
+function Read-BackupSettings {
+    param([string]$JsonPath)
+
+    try {
+        $raw = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8
+        $data = $raw | ConvertFrom-Json
+    } catch {
+        return [pscustomobject]@{ Ok = $false; Reason = ('バックアップ JSON を解析できませんでした: {0}' -f $_.Exception.Message) }
+    }
+
+    if ($null -eq $data -or $null -eq $data.settings) {
+        return [pscustomobject]@{ Ok = $false; Reason = 'バックアップ JSON に settings がありません（古い形式か、書き出しが途中で失敗しています）' }
+    }
+
+    $required = @('folderColumns', 'imageColumnsPortrait', 'imageColumnsLandscape', 'sortMode', 'showResumeCard')
+    $missing = @()
+    foreach ($key in $required) {
+        if ($null -eq $data.settings.$key) { $missing += $key }
+    }
+
+    $outFile = Join-Path (Split-Path -Parent $JsonPath) 'backup-settings.json'
+    $report = [ordered]@{
+        source         = 'app-backup-json'
+        backupFile     = (Split-Path -Leaf $JsonPath)
+        exportedAt     = $data.exportedAt
+        appVersionName = $data.app.versionName
+        settings       = $data.settings
+        counts         = [ordered]@{
+            tags            = @($data.tags).Count
+            folderTags      = @($data.folderTags).Count
+            favoriteFolders = @($data.favoriteFolders).Count
+            favoriteImages  = @($data.favoriteImages).Count
+            excludedFolders = @($data.excludedFolders).Count
+        }
+    }
+    Write-Utf8File -Path $outFile -Content ($report | ConvertTo-Json -Depth 6)
+
+    if ($missing.Count -gt 0) {
+        return [pscustomobject]@{ Ok = $false; Reason = ('バックアップ JSON の settings に欠けた項目があります: {0}' -f ($missing -join ', ')) }
+    }
+
+    # 書き出した日時が古いと「今の状態」の控えにならない。日数が分かれば添える
+    $exportedAt = ''
+    $ageDays = $null
+    if ($data.exportedAt) {
+        try {
+            $dt = [datetime]::Parse($data.exportedAt, [System.Globalization.CultureInfo]::InvariantCulture,
+                [System.Globalization.DateTimeStyles]::AdjustToUniversal)
+            $exportedAt = $dt.ToString('yyyy-MM-dd HH:mm')
+            $ageDays = [int][math]::Floor(((Get-Date).ToUniversalTime() - $dt).TotalDays)
+        } catch {
+            # 日時が読めなくても控えとしては使えるため、警告だけに留める
+        }
+    }
+
+    $detail = 'JSON の settings から取得（フォルダ {0} 列 / 画像 {1} 列・横 {2} 列 / 並び順 {3} / 前回の続き {4}）' -f `
+        $data.settings.folderColumns, $data.settings.imageColumnsPortrait, $data.settings.imageColumnsLandscape,
+        $data.settings.sortMode, $data.settings.showResumeCard
+    if ($ageDays -ne $null) {
+        $detail += (' / 書き出し {0} 日前' -f $ageDays)
+        if ($ageDays -ge 7) {
+            $detail += '（古い控えです。検証前にアプリから書き出し直してください）'
+        }
+    }
+    return [pscustomobject]@{ Ok = $true; File = $outFile; Detail = $detail; ExportedAt = $exportedAt; AgeDays = $ageDays }
+}
+
 # 結果の一覧（必須/任意と成否）を貯める
 $script:Items = @()
 function Add-Item {
     param(
         [string]$Name,
-        [ValidateSet('必須', '任意')]
+        [ValidateSet('必須', '任意', 'スキップ')]
         [string]$Kind,
         [bool]$Ok,
         [string]$Detail,
         [string]$Path
     )
-    $script:Items += [pscustomobject]@{
+    $item = [pscustomobject]@{
         Name   = $Name
         Kind   = $Kind
         Ok     = $Ok
         Detail = $Detail
         Path   = $Path
     }
+    $script:Items += $item
+    # 呼び出し側が並び順を整えるために使えるよう、追加した項目を返す
+    return $item
 }
 
 # 端末側の sqlite3 で主要テーブルの件数を数える
@@ -543,21 +632,36 @@ foreach ($name in $prefNames) {
     }
 }
 
+# shared_prefs はデバッグ署名でしか読めない。リリース署名では run-as が失敗するため
+# この項目は「任意」とし、代わりにアプリ内バックアップ JSON を必須の代替にする（後段で判定）
+$prefsListingText = ($prefsListing -replace '\s+', ' ').Trim()
+# run-as 自体が使えないのか、使えるがディレクトリ/ファイルが無いのかを区別する。
+# 後者は「まだ設定を保存していない（既定値のまま）」なので失敗ではない
+$prefsUnavailable = ($prefsListingText -match 'not debuggable|unknown package|run-as: ')
+$script:PrefsOk = $false
+
 if ($prefNames.Count -eq 0) {
-    $detail = 'shared_prefs を一覧できませんでした（run-as が使えない可能性）'
-    $rawListing = ($prefsListing -replace '\s+', ' ').Trim()
-    # エラー文をそのまま出すと長すぎるため、先頭だけ添える
-    if ($rawListing) {
-        if ($rawListing.Length -gt 200) { $rawListing = $rawListing.Substring(0, 200) + '...' }
-        $detail = "$detail : $rawListing"
+    if (-not $prefsUnavailable) {
+        $script:PrefsOk = $true
+        Add-Item -Name 'shared_prefs の内容' -Kind '任意' -Ok $true `
+            -Detail 'shared_prefs にファイルがありません（既定値のまま。退避する設定はまだ無い）' -Path $prefsDir | Out-Null
+    } else {
+        $detail = 'shared_prefs を一覧できませんでした（リリース署名のため run-as が使えない。表示設定の控えはアプリ内バックアップ JSON で代替する）'
+        # エラー文をそのまま出すと長すぎるため、先頭だけ添える
+        if ($prefsListingText) {
+            $shown = $prefsListingText
+            if ($shown.Length -gt 200) { $shown = $shown.Substring(0, 200) + '...' }
+            $detail = "$detail : $shown"
+        }
+        Add-Item -Name 'shared_prefs の内容' -Kind '任意' -Ok $false -Detail $detail -Path $prefsDir | Out-Null
     }
-    Add-Item -Name 'shared_prefs の内容' -Kind '必須' -Ok $false -Detail $detail -Path $prefsDir
 } elseif ($failedPrefs.Count -gt 0) {
-    Add-Item -Name 'shared_prefs の内容' -Kind '必須' -Ok $false `
-        -Detail ('取得できなかったファイル: {0}' -f ($failedPrefs -join ' / ')) -Path $prefsDir
+    Add-Item -Name 'shared_prefs の内容' -Kind '任意' -Ok $false `
+        -Detail ('取得できなかったファイル: {0}' -f ($failedPrefs -join ' / ')) -Path $prefsDir | Out-Null
 } else {
-    Add-Item -Name 'shared_prefs の内容' -Kind '必須' -Ok $true `
-        -Detail ('{0} 件: {1}' -f $savedPrefs.Count, ($savedPrefs -join ', ')) -Path $prefsDir
+    $script:PrefsOk = $true
+    Add-Item -Name 'shared_prefs の内容' -Kind '任意' -Ok $true `
+        -Detail ('{0} 件: {1}' -f $savedPrefs.Count, ($savedPrefs -join ', ')) -Path $prefsDir | Out-Null
 }
 
 # ---------------------------------------------------------------------------
@@ -613,8 +717,9 @@ if ($SkipInstalledApk) {
 # ---------------------------------------------------------------------------
 
 if ($SkipDbCounts) {
-    Add-Item -Name 'DB の主要テーブル件数' -Kind '任意' -Ok $false -Detail 'スキップしました (-SkipDbCounts 指定)'
-    Add-Item -Name 'DB ファイルのサイズ' -Kind '任意' -Ok $false -Detail 'スキップしました (-SkipDbCounts 指定)'
+    # 「未取得（失敗）」と混同しないよう、スキップは専用の区分にする
+    Add-Item -Name 'DB の主要テーブル件数' -Kind 'スキップ' -Ok $false -Detail 'スキップ（-SkipDbCounts 指定）'
+    Add-Item -Name 'DB ファイルのサイズ' -Kind 'スキップ' -Ok $false -Detail 'スキップ（-SkipDbCounts 指定）'
 } else {
     $dbRelPath = 'databases/fastest-picture-viewer.db'
     $dbTables = @(
@@ -751,6 +856,11 @@ if ($SkipDbCounts) {
 # バックアップ画面は Storage Access Framework で保存先を人が選ぶため自動化できない。
 # 既定のファイル名 (pictobi-backup-YYYYMMDD-HHMM.json) で保存済みなら拾う
 $searchDirs = @('/sdcard/Download', '/sdcard/Documents', '/sdcard')
+$script:BackupSettingsOk = $false
+$script:BackupSettingsFile = ''
+$script:BackupSettingsExportedAt = ''
+$script:BackupSettingsDetail = ''
+$script:BackupSettingsError = ''
 $foundJson = @()
 foreach ($searchDir in $searchDirs) {
     $findText = Invoke-AdbText @('-s', $target, 'shell', "find $searchDir -maxdepth 1 -name 'pictobi-backup-*.json' 2>/dev/null")
@@ -776,7 +886,18 @@ if ($foundJson.Count -eq 0) {
     Invoke-AdbText @('-s', $target, 'pull', $latestJson, $localJson) | Out-Null
     if ((Test-Path $localJson) -and (Get-Item -LiteralPath $localJson).Length -gt 0) {
         Add-Item -Name 'アプリ内バックアップ JSON' -Kind '任意' -Ok $true `
-            -Detail ('{0} ({1:N0} バイト)' -f $latestJson, (Get-Item -LiteralPath $localJson).Length) -Path $localJson
+            -Detail ('{0} ({1:N0} バイト)' -f $latestJson, (Get-Item -LiteralPath $localJson).Length) -Path $localJson | Out-Null
+
+        # 表示設定の控えとして使えるかを確認する（リリース署名では shared_prefs の代替）
+        $parsed = Read-BackupSettings -JsonPath $localJson
+        if ($parsed.Ok) {
+            $script:BackupSettingsOk = $true
+            $script:BackupSettingsFile = $parsed.File
+            $script:BackupSettingsDetail = $parsed.Detail
+            $script:BackupSettingsExportedAt = $parsed.ExportedAt
+        } else {
+            $script:BackupSettingsError = $parsed.Reason
+        }
     } else {
         Add-Item -Name 'アプリ内バックアップ JSON' -Kind '任意' -Ok $false `
             -Detail ('adb pull に失敗しました: {0}' -f $latestJson)
@@ -803,12 +924,53 @@ if ($imageDigits) {
 }
 
 # ---------------------------------------------------------------------------
+# 7-1. 表示設定の控え（必須。shared_prefs かバックアップ JSON のどちらか）
+# ---------------------------------------------------------------------------
+
+# デバッグ署名なら shared_prefs が取れている。リリース署名ならバックアップ JSON の
+# settings で代替する。どちらも無ければ「検証前の状態に戻せる」と言えないため必須の失敗。
+$settingsOk = $false
+$settingsSource = ''
+$settingsDetail = ''
+$settingsPath = ''
+if ($script:PrefsOk) {
+    $settingsOk = $true
+    $settingsSource = 'shared_prefs'
+    $settingsDetail = 'shared_prefs の XML を退避（run-as が使えるデバッグ署名）'
+    $settingsPath = $prefsDir
+} elseif ($script:BackupSettingsOk) {
+    $settingsOk = $true
+    $settingsSource = 'backup-json'
+    $settingsDetail = $script:BackupSettingsDetail
+    $settingsPath = $script:BackupSettingsFile
+}
+
+if (-not $settingsOk) {
+    if ($script:BackupSettingsError) {
+        $settingsDetail = $script:BackupSettingsError
+    } else {
+        $settingsDetail = 'アプリ内バックアップ JSON が見つかりません（アプリのバックアップ画面から書き出す必要があります。手順は docs\install-and-update.md）'
+    }
+}
+
+$settingsItem = [pscustomobject]@{
+    Name   = '表示設定の控え'
+    Kind   = '必須'
+    Ok     = $settingsOk
+    Detail = $settingsDetail
+    Path   = $settingsPath
+}
+# 一覧の先頭側（端末情報・アプリ情報の次）に出したいので、その位置に挿入する
+$script:Items = @($script:Items[0], $script:Items[1], $settingsItem) + @($script:Items | Select-Object -Skip 2)
+
+# ---------------------------------------------------------------------------
 # 8. 結果の一覧と保存
 # ---------------------------------------------------------------------------
 
 $requiredFailed = @($script:Items | Where-Object { $_.Kind -eq '必須' -and -not $_.Ok })
 $okItems = @($script:Items | Where-Object { $_.Ok })
-$ngItems = @($script:Items | Where-Object { -not $_.Ok })
+$skipItems = @($script:Items | Where-Object { $_.Kind -eq 'スキップ' })
+$ngItems = @($script:Items | Where-Object { -not $_.Ok -and $_.Kind -ne 'スキップ' })
 
 $summary = @()
 $summary += ''
@@ -827,12 +989,21 @@ if ($okItems.Count -eq 0) {
     }
 }
 $summary += ''
-$summary += '--- 取得できなかった項目 / スキップした項目 ---'
+$summary += '--- 取得できなかった項目 ---'
 if ($ngItems.Count -eq 0) {
     $summary += '  (なし)'
 } else {
     foreach ($item in $ngItems) {
         $line = '  [{0}][未取得] {1}' -f $item.Kind, $item.Name
+        if ($item.Detail) { $line += (' — {0}' -f $item.Detail) }
+        $summary += $line
+    }
+}
+if ($skipItems.Count -gt 0) {
+    $summary += ''
+    $summary += '--- スキップした項目（指定により取得していません） ---'
+    foreach ($item in $skipItems) {
+        $line = '  [スキップ] {0}' -f $item.Name
         if ($item.Detail) { $line += (' — {0}' -f $item.Detail) }
         $summary += $line
     }
@@ -847,6 +1018,8 @@ if ($requiredFailed.Count -gt 0) {
 foreach ($line in $summary) {
     if ($line -match '\[未取得\]') {
         Write-Host $line -ForegroundColor Yellow
+    } elseif ($line -match '\[スキップ\]') {
+        Write-Host $line -ForegroundColor DarkGray
     } elseif ($line -match '必須項目が') {
         Write-Host $line -ForegroundColor Red
     } elseif ($line -match '必須項目はすべて') {
@@ -866,12 +1039,13 @@ $readmeLines += ''
 $readmeLines += '中身:'
 $readmeLines += '  device.txt        端末情報（model / Android / API / serial / ストレージ）'
 $readmeLines += '  app-info.txt      アプリの versionCode / versionName / 署名 / 初回・更新日時'
-$readmeLines += '  shared_prefs/     アプリの設定 XML（列数・前回の続きなど）'
+$readmeLines += '  shared_prefs/     アプリの設定 XML（列数・前回の続きなど。デバッグ署名のみ）'
+$readmeLines += '  backup-json/      アプリ内バックアップ JSON と、そこから抜き出した'
+$readmeLines += '                    backup-settings.json（表示設定の控え。リリース署名ではこちらを使う）'
 $readmeLines += '  installed-app.apk 検証前に端末へ入っていた APK（任意）'
 $readmeLines += '  apk-signature.txt その APK の証明書 SHA-256（任意）'
 $readmeLines += '  db-tables.txt     DB の主要テーブル件数（任意）'
 $readmeLines += '  db-files.txt      DB ファイルのサイズ（任意）'
-$readmeLines += '  backup-json/      アプリ内バックアップ JSON（任意）'
 $readmeLines += '  image-count.txt   MediaStore の画像件数（任意）'
 $readmeLines += '  snapshot.json     上記の取得結果（必須/任意と成否）'
 $readmeLines += ''
@@ -895,11 +1069,13 @@ $report = [ordered]@{
     generatedAt    = (Get-Date).ToString('o')
     serial         = $target
     package        = $Package
+    settingsSource     = $settingsSource
+    settingsExportedAt = $script:BackupSettingsExportedAt
     outputDir      = $backupDir
     requiredFailed = $requiredFailed.Count
     items          = $reportItems
 }
-$report | ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $backupDir 'snapshot.json') -Encoding UTF8
+Write-Utf8File -Path (Join-Path $backupDir 'snapshot.json') -Content ($report | ConvertTo-Json -Depth 6)
 
 Write-Host ''
 Write-Host ('保存: {0}' -f (Join-Path $backupDir 'snapshot.json')) -ForegroundColor Green
