@@ -114,6 +114,10 @@ powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -
 退避先は `captures\backup\<timestamp>[-Label]\`（`captures/` は `.gitignore` 済み）。
 写真そのものには触れず、アンインストール・`pm clear`・データ削除は行わない。
 
+`scripts\device.ps1 -Action Install` は**インストールの直前にこの退避を自動で実行し、
+退避に失敗したらインストールを中止する**（`-SkipSnapshot` を付けたときだけ省く）。
+手動で先に取っておきたいときは上のコマンドを実行する。
+
 ### 何を退避するか（チェックリスト）
 
 **必須** — 取得できなければスクリプトは終了コード 1 で中止する。この状態で検証を続けない。
@@ -121,10 +125,17 @@ powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -
 - [ ] 端末情報（model / Android / API / serial / ストレージ）→ `device.txt`
 - [ ] アプリのバージョン・署名情報（versionCode / versionName / firstInstallTime /
       lastUpdateTime / pkgFlags / signatures）→ `app-info.txt`
-- [ ] `shared_prefs/*.xml` の中身（列数・前回の続きなど）→ `shared_prefs/`
+- [ ] 表示設定の控え（列数・並び順・前回の続き）→ `shared_prefs/` **または**
+      `backup-json/backup-settings.json`
+      次のどちらかが取れれば OK。**リリース署名の実機では `run-as` が使えない**ため、
+      アプリの「バックアップ」から書き出した JSON の `settings` を控えにする。
 
 **任意** — 端末や PC の環境で取得できないことがある。警告のみで検証は続行できる。
 
+- [ ] `shared_prefs/*.xml` の中身（列数・前回の続きなど）→ `shared_prefs/`
+      （**デバッグ署名でのみ取得できる**。リリース署名では
+      `run-as: package not debuggable` となり未取得。必須の「表示設定の控え」は
+      バックアップ JSON で代替する）
 - [ ] インストール済み APK と証明書 SHA-256 → `installed-app.apk` / `apk-signature.txt`
       （`apksigner` が無い環境では取得できない）
 - [ ] DB の主要テーブル件数 → `db-tables.txt`
@@ -133,11 +144,36 @@ powershell -ExecutionPolicy Bypass -File scripts\snapshot.ps1 -Serial <serial> -
 - [ ] DB ファイルのサイズ → `db-files.txt`
 - [ ] アプリ内バックアップ JSON → `backup-json/`
       （Storage Access Framework で人が保存先を選ぶため自動化できない。
-      既定の名前 `pictobi-backup-YYYYMMDD-HHMM.json` で保存済みなら拾う）
+      既定の名前 `pictobi-backup-YYYYMMDD-HHMM.json` で保存済みなら拾う。
+      **書き出しから 7 日以上経っていると「古い控えです」と表示される**ので、
+      検証前にアプリから書き出し直す）
 - [ ] MediaStore の画像件数 → `image-count.txt`
 
 実行の最後に「退避した項目 / 取得できなかった項目」が必須・任意の別で一覧表示され、
-同じ内容が `summary.txt` と `snapshot.json` に残る。
+同じ内容が `summary.txt` と `snapshot.json` に残る。`-SkipDbCounts` で省いた項目は
+「未取得」ではなく**「スキップ」**として区別して表示する。`snapshot.json` は
+BOM 無し UTF-8 で書く（Python などの `json.load` でそのまま読める）。
+
+### リリース署名の実機でスナップショットを取る（2026-12-13 確認）
+
+実利用中の OPPO Reno13 A はリリース署名の APK が入っており、`run-as` が使えない。
+その場合でも、アプリ内バックアップ JSON があれば**必須 3 項目はすべて取得でき、
+終了コード 0 で検証を続行できる**ことを確認した。
+
+| 端末・署名 | 表示設定の控えの取得元 | 終了コード |
+| --- | --- | --- |
+| OPPO Reno13 A / リリース署名（versionCode 900） | バックアップ JSON の `settings` | 0 |
+| Redmi Pad SE / デバッグ署名（versionCode 803） | `shared_prefs/image_grid_view_settings.xml` | 0 |
+| Redmi Pad SE / 未インストール | 取得できず（必須 2 件未取得） | 1（中止） |
+
+- リリース署名でも `表示設定の控え` が必須なので、**JSON が無いと中止**される。
+  検証の前にアプリの「バックアップ」画面から書き出すこと。
+- `shared_prefs` が取れなくても、JSON の `settings` から
+  `folderColumns` / `sortMode` / `imageColumnsPortrait` / `imageColumnsLandscape` /
+  `showResumeCard` を控えられる。
+- デバッグ署名のときは `shared_prefs` を正本とし、JSON は補助として扱う。
+  `snapshot.json` の `settingsSource` が `shared_prefs` か `backup-json` かを示す。
+
 
 ### 実機（OPPO Reno13 A）での確認結果（2026-11-16）
 
@@ -177,9 +213,10 @@ sync_state                       1
 ### 必須と任意を分けた理由
 
 「検証前の状態に戻せる」と言うために最低限必要なのは、**どの端末の・どのバージョンの
-アプリが・どんな設定で動いていたか**の 3 点。これは端末とアプリが正常なら必ず取れるため必須にした。
-一方、DB 件数・バックアップ JSON・APK の証明書は、端末に `sqlite3` が無い、
-人が JSON を書き出していない、`apksigner` が入っていないといった理由で取れないことがある。
+アプリが・どんな設定で動いていたか**の 3 点。表示設定は `shared_prefs` から取れない
+リリース署名でもバックアップ JSON から取れるため、どちらか一方が取れれば必須を満たす。
+一方、DB 件数・APK の証明書・MediaStore の件数は、端末に `sqlite3` が無い、
+`apksigner` が入っていないといった理由で取れないことがある。
 取れないことを理由に検証全体を止めるのは過剰なので任意にした。
 ただし任意項目も「取れなかった」ことを黙って流さず、必ず一覧に出す。
 
@@ -188,7 +225,8 @@ sync_state                       1
 スナップショットは**控え**であり、自動で戻す機能は無い。戻す操作は人が判断して行う。
 
 1. **表示設定（列数・前回の続き）を戻す**
-   `shared_prefs/*.xml` が退避した値の正本。現在値と見比べ、アプリの画面から設定し直す。
+   `shared_prefs/*.xml`（デバッグ署名）または `backup-json/backup-settings.json`
+   （リリース署名）が退避した値の正本。現在値と見比べ、アプリの画面から設定し直す。
    端末の `shared_prefs` を直接書き換える方法はあるが、アプリ起動中は上書きされるため
    非推奨。このスクリプトは書き戻しを行わない。
 2. **お気に入り・タグ・除外フォルダを戻す**
@@ -359,7 +397,7 @@ powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Logs -LogLin
 | `INSTALL_FAILED_INSUFFICIENT_STORAGE` | 端末の空き容量不足。写真を消すのではなく、不要なアプリやキャッシュを整理する |
 | 端末が `unauthorized` | 端末側の USB デバッグ許可ダイアログを承認する |
 | インストールしたのに起動しない | `adb logcat -d -s AndroidRuntime:E` でスタックトレースを確認する |
-| `snapshot.ps1` が終了コード 1 で止まる | 必須項目（端末情報・アプリのバージョン/署名・shared_prefs）が取れていない。`summary.txt` の「取得できなかった項目」を確認する。debug APK でないと `run-as` が使えない点に注意 |
+| `snapshot.ps1` が終了コード 1 で止まる | 必須項目（端末情報・アプリのバージョン/署名・表示設定の控え）が取れていない。`summary.txt` の「取得できなかった項目」を確認する。リリース署名では `run-as` が使えないため、表示設定の控えはアプリが書き出したバックアップ JSON で満たす（JSON が無いと中止する） |
 
 ## 8. 実際に実行した更新記録（OPPO Reno13 A）
 

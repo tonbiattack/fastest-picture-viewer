@@ -6,6 +6,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Info
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Install
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Install -Release
+#   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Install -SkipSnapshot
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Start
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Measure -Runs 5
 #   powershell -ExecutionPolicy Bypass -File scripts\device.ps1 -Action Verify -Build
@@ -26,7 +27,9 @@ param(
     [int]$LogLines = 500,
     [Alias('Output')]
     [string]$OutputPath,
-    [switch]$Build
+    [switch]$Build,
+    # -Action Install の直前に状態を退避しない（非推奨。データが消える危険を承知したときだけ使う）
+    [switch]$SkipSnapshot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -355,6 +358,25 @@ switch ($Action) {
                 Write-Host '  その失敗ではアプリデータは消えません。アンインストールはしないでください。' -ForegroundColor Yellow
                 Write-Host '  確認できないまま続行します（インストール自体は試行します）。' -ForegroundColor Yellow
                 Write-Host '' -ForegroundColor Yellow
+            }
+        }
+
+        # 検証前に必ず状態を退避する (Issue #111 の受け入れ条件)。
+        # 退避に失敗したらインストールしない（黙って続行しない）
+        if ($SkipSnapshot) {
+            Write-Host '警告: -SkipSnapshot が指定されたため、状態を退避せずにインストールします。' -ForegroundColor Yellow
+            Write-Host '      アプリ内データが失われる可能性があります (docs\install-and-update.md)。' -ForegroundColor Yellow
+        } else {
+            $installedText = (& $script:Adb -s $target shell pm list packages $Package 2>&1) -join "`n"
+            if ($installedText -match [regex]::Escape($Package)) {
+                Write-Host 'インストール前に端末の状態を退避します (scripts\snapshot.ps1)...' -ForegroundColor Cyan
+                $snapshotScript = Join-Path $projectRoot 'scripts\snapshot.ps1'
+                & powershell -NoProfile -ExecutionPolicy Bypass -File $snapshotScript -Serial $target -Label before-install
+                if ($LASTEXITCODE -ne 0) {
+                    throw ('検証前のスナップショットに失敗したため、インストールを中止しました (終了コード {0})。退避先の summary.txt の「取得できなかった項目」を確認してください。' -f $LASTEXITCODE)
+                }
+            } else {
+                Write-Host 'アプリが未インストールのため、退避する設定・データはありません。' -ForegroundColor Cyan
             }
         }
 
