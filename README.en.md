@@ -28,6 +28,7 @@ the priority is that launch, resume, and going back never lose the list.
 ## Features
 
 - **Never waits** — the folder list comes straight from a local cache; refreshing happens in the background and never empties the list you are looking at
+- **Light next to other galleries** — measured on a real device with 360,000 photos against Google Photos and the built-in gallery: the list settles in **1.27 s** (Google Photos 4.19 s, built-in 9.25 s) and memory stays around **107 MB** (221 MB / 268 MB). [Measurements](docs/benchmark.md)
 - **Never loses your place** — the list and viewing position survive going back, app resume, and process recreation
 - **Handles huge libraries** — verified on 350,000+ photos / 2,600+ folders on a real device. Only changed media is scanned, using MediaStore generation numbers
 - **Fully offline** — no network permission. Photos and viewing history never leave the device
@@ -96,6 +97,20 @@ See [docs/build-environment.md](docs/build-environment.md) and [docs/release.md]
 - Unit tests cover the data layer, view models, sorter, and localization rules
 - 日本語リテラルの残存・文字列リソースの欠落・書式指定子の不一致は `scripts/check-i18n.py` と単体テストで検出
 - Instrumented tests are run only on emulators (never on a device holding real photos)
+- **Comparison with other galleries (2026-12-13):** measured on the same device (OPPO Reno 13 A, ~360,000 photos) against Google Photos 8.3.0 and the built-in gallery 16.50.42.
+
+  | Metric | Pictobi | Google Photos | Built-in gallery |
+  | --- | --- | --- | --- |
+  | Cold start, first frame | **420 ms** | 380 ms | 3,564 ms |
+  | Warm start | **108 ms** | 177 ms | 161 ms |
+  | Time until the list settles | **1.27 s** | 4.19 s | 9.25 s |
+  | Open an image (until settled) | **0.57 s** | 4.43 s | 2.80 s |
+  | Scroll jank rate | 3.5–5.6% | **0.2–0.6%** | 0.4–1.2% |
+  | Memory (PSS) | **~107 MB** | 221–231 MB | 268–282 MB |
+  | APK size | **4.5 MB** | 70.7 MB | 342.6 MB |
+
+  Scroll jank is the one metric where Pictobi trails (p90/p99 frame times are comparable).
+  Method and caveats: [docs/benchmark.md](docs/benchmark.md).
 
 ## Known limitations
 

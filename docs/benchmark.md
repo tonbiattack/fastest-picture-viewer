@@ -556,3 +556,128 @@ Issue #98（起動高速化）は**調査のみ完了し、最適化は保留**�
 
 計測基盤は**退行の検知**に使う。改善を主張するのではなく、
 「以前より遅くなっていないか」を確認する用途に限定する。
+
+## 10. 他社ギャラリーアプリとの比較（2026-12-13 計測）
+
+Pictobi が実際にどれくらい速いのかを確かめるため、同じ端末・同じ手順で
+Google フォトと端末標準のフォト（OPPO フォト）を計測し、比較した。
+
+比較用のスクリプトは [scripts/perf-compare](../scripts/perf-compare/README.md) に置いている。
+
+### 環境
+
+| 項目 | 内容 |
+| --- | --- |
+| 端末 | OPPO Reno13 A（CPH2699） |
+| OS | Android 16 / ColorOS 16.0.5.1303(EX01) |
+| 画面 | 1080 × 2400 / 480dpi |
+| 写真 | 約 36 万枚（MediaStore、内部ストレージ + SD カード） |
+| 接続 | Wi-Fi ADB（`100.125.7.3:5555`） |
+| 設定 | アニメーションスケール 0（`window` / `transition` / `animator`） |
+| 計測日 | 2026-12-13 |
+
+### 比較したアプリ
+
+| アプリ | バージョン | APK サイズ | インストール後 |
+| --- | --- | --- | --- |
+| Pictobi | 0.8.2（versionCode 802） | 4.5MB | 4.4MB |
+| Google フォト | 8.3.0.1035852144 | 70.7MB | 163MB |
+| OPPO フォト（標準） | 16.50.42 | 342.6MB | 214MB |
+
+### 結果
+
+#### 起動
+
+| 指標 | Pictobi | Google フォト | OPPO フォト |
+| --- | --- | --- | --- |
+| コールド起動・最初のフレーム（5 回中央値） | **420ms**（390–550） | 380ms（324–476） | 3,564ms（3,562–3,660） |
+| ウォーム起動（HOME → 再表示、5 回中央値） | **108ms** | 177ms | 161ms |
+| 起動後、描画が落ち着くまで（3 回中央値） | **1.27s** | 4.19s | 9.25s |
+| 起動後 2 秒間の fps | 21.4 | 23.1 | 計測不能（初回フレームが 3.5 秒） |
+
+Google フォトは**最初のフレームだけなら Pictobi と同じ速さ**で出る。
+ただし一覧の中身が揃うまで 4.19s かかっており、起動直後は空に近い画面が見えている。
+Pictobi は 1.27s、OPPO フォトは 9.25s。
+
+#### 画像を開く（3 回中央値）
+
+| 指標 | Pictobi | Google フォト | OPPO フォト |
+| --- | --- | --- | --- |
+| タップから最初の描画 | **0.25s** | 0.50s | 0.63s |
+| 描画が落ち着くまで | **0.57s** | 4.43s | 2.80s |
+
+#### スクロール（10 スワイプ × 3 回、`dumpsys gfxinfo`）
+
+| 指標 | Pictobi（フォルダ内グリッド） | Google フォト（ホーム） | OPPO フォト（タイムライン） |
+| --- | --- | --- | --- |
+| ジャンク率 | 5.6% / 3.5% / 4.1% | **0.6% / 0.2%** | 0.4% / 1.2% / 0.8% |
+| p50 | 6–8ms | 6–20ms | 7ms |
+| p90 | 7–12ms | 11–21ms | 10–11ms |
+| p99 | 13–26ms | 25ms | 15–19ms |
+| 主な原因 | slowUI（メインスレッド） | — | — |
+
+**ここは Pictobi が他 2 アプリに劣る唯一の項目。** フレーム時間の分布（p90/p99）は
+同程度だが、2 フレーム分を超えたフレームの割合が高い。
+Pictobi は 4,758 枚のフォルダを 8 列で表示しており、可視領域のサムネイルを
+JPEG からデコードする処理がメインスレッドに載っている。
+Google フォトはサムネイルを段階的に差し替えるため、ジャンクとしては現れにくい。
+
+#### メモリ（起動 10 秒 + 2 スワイプ後、2 回）
+
+| 指標 | Pictobi | Google フォト | OPPO フォト |
+| --- | --- | --- | --- |
+| TOTAL PSS | **約 106–108MB** | 221–231MB | 268–282MB |
+
+APK サイズは 4.5MB 対 70.7MB / 342.6MB。インストール後のサイズでも 4.4MB 対 163MB / 214MB。
+
+### 読み取りかた
+
+- 「起動の速さ」は **Pictobi ≒ Google フォト ≫ OPPO フォト**。
+  ただし Google フォトは**表示が揃うまでの時間**が長く、体感は Pictobi の方が軽い。
+- 「画像を開く速さ」「メモリの軽さ」「アプリサイズ」は Pictobi が優位。
+- 「スクロールの滑らかさ（ジャンク率）」は Google フォト・OPPO フォトが優位。
+  Pictobi の p90/p99 は同程度なので、引っかかりは「時々」出る程度。
+
+### 注意
+
+- **比較対象のワークロードは完全には揃っていない。** Pictobi は「4,758 枚のフォルダの
+  グリッド」、Google フォトは「ホーム（クラウドを含む最近の写真）」、
+  OPPO フォトは「全件タイムライン」を表示した状態で測っている。
+- 端末の空き容量が 94% と少なく、Google フォトは「空き容量不足」の案内を出した。
+  計測時はそのダイアログを閉じてから測っている。
+- 回数が 3〜5 回と少ないため、**数十 ms の差は誤差として扱う**こと。
+  大きな差（秒単位）だけを結論に使っている。
+- 数値は端末の状態（発熱・バックグラウンド）で変わる。同じ端末・同じ日・同じ手順で
+  測った値であり、他の端末にそのまま当てはまるものではない。
+
+### 再現方法
+
+```powershell
+# アニメーションを切る
+adb -s <serial> shell settings put global window_animation_scale 0
+adb -s <serial> shell settings put global transition_animation_scale 0
+adb -s <serial> shell settings put global animator_duration_scale 0
+
+# 起動（コールド / ウォーム）
+powershell -ExecutionPolicy Bypass -File scripts\perf-compare\compare-start.ps1 -Serial <serial> -Rounds 5
+
+# 起動後に描画が落ち着くまで
+python scripts\perf-compare\compare_frames.py --serial <serial> --app pictobi --runs 3
+
+# スクロールのジャンク（Pictobi はフォルダを開いてから）
+python scripts\perf-compare\compare_jank.py --serial <serial> --app pictobi --tap 516,940 --after-tap 6
+
+# 画像を開くまで
+python scripts\perf-compare\compare_open.py --serial <serial> --app pictobi --runs 3
+
+# メモリ
+powershell -ExecutionPolicy Bypass -File scripts\perf-compare\compare_mem.ps1 -Serial <serial>
+
+# アニメーションを戻す
+adb -s <serial> shell settings put global window_animation_scale 1.0
+adb -s <serial> shell settings put global transition_animation_scale 1.0
+adb -s <serial> shell settings put global animator_duration_scale 1.0
+```
+
+端末やアプリの構成を変えた場合は、各スクリプト冒頭の `APPS` / `$registry` を編集する。
+

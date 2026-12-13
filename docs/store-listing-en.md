@@ -41,6 +41,15 @@ If your phone holds tens of thousands of photos, you already know the problem. G
 Photo information is cached inside the app and shown immediately on launch. A library of 350,000 photos across 2,600 folders is what it was tested against. Only changes are scanned, so a refresh does not empty the list you are looking at.
 Your photos are never copied, moved, or edited.
 
+■ Measured speed
+Measured on an OPPO Reno 13 A (Android 16, about 360,000 photos) on 2026-12-13:
+- Time until the folder list settles after launch: 1.3 s (median)
+- Time to the first screen: 0.42 s (median)
+- Time until an opened photo settles: 0.57 s (median)
+- Memory use: about 107 MB
+- App size: 4.5 MB
+The measurement method, and a comparison against other gallery apps on the same device, are published in the project's benchmark docs.
+
 ■ Find folders, not scroll
 The folder structure of your device is shown as it is, with a thumbnail, the photo count, and the last-updated date. Search folders by name, mark the ones you use as favorites, and pick up exactly where you left off with a "Continue where you left off" card.
 
@@ -72,7 +81,8 @@ Photo access is used only to read your images. Nothing is deleted or modified. O
 Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microSD card.
 ```
 
-文字数: おおよそ 2,600（4000 以内）
+文字数: おおよそ 3,090（4000 以内）
+計測値は [性能計測](benchmark.md) の「10. 他社ギャラリーアプリとの比較」に合わせて更新する。
 
 ## 4. Screenshots (English UI)
 
