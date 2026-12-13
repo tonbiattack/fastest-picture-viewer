@@ -690,3 +690,35 @@ adb -s <serial> shell settings put global animator_duration_scale 1.0
 
 端末やアプリの構成を変えた場合は、各スクリプト冒頭の `APPS` / `$registry` を編集する。
 
+### 同じ端末で改善前後を比べる（Issue #183）
+
+スクロールのジャンク率は**実行ごとのばらつきが大きい**。同じ 0.8.2 で同じ手順を
+3 回繰り返したところ、ジャンク率は 4.0% / 1.9% / 計測不能（前面が別アプリに切り替わった）
+だった。1 回の値で「改善した／悪化した」と判断してはいけない。
+
+守ること:
+
+- **各ラウンドの前に `am force-stop` でアプリを終了し、同じ位置から始める。**
+  `compare_jank.py` は内部で force-stop するため、1 ラウンド＝1 実行でよい
+- **端末を他の用途で使わない。** 計測中に別アプリが前面に出ると 0 フレームになる
+- **アニメーションスケールは実利用と同じ 1.0 で測る。** 0 にするとクロスフェードなど
+  `ValueAnimator` ベースの処理が即時完了し、体感に効くコストが計測から抜け落ちる
+  （比較表の数値は 0 で測っているため、前後比較には使えない）
+- **3 ラウンド以上測り、中央値で比べる。** 1 ラウンド 2 分弱かかる
+- 変更前の APK は `docs/release.md` の「リリースを作らずに署名済み APK を作る」手順で
+  CI から取得する（手元に署名鍵が無くても本番と同じ鍵で作れる）
+
+```powershell
+# 変更前の APK を入れた状態で 3 ラウンド
+1..3 | ForEach-Object {
+  python scripts\perf-compare\compare_jank.py --serial <serial> --app pictobi `
+    --tap 516,940 --after-tap 8 --swipes 10 --gesture up
+}
+
+# 変更後の APK を上書きインストールして同じ 3 ラウンド
+adb -s <serial> install -r .\Pictobi-<version>.apk
+1..3 | ForEach-Object {
+  python scripts\perf-compare\compare_jank.py --serial <serial> --app pictobi `
+    --tap 516,940 --after-tap 8 --swipes 10 --gesture up
+}
+```

@@ -98,6 +98,28 @@ keyPassword=***
 
 署名情報が未設定だと `app-release-unsigned.apk` になる。**これは配布できない。**
 
+### リリースを作らずに署名済み APK を作る（実機検証用）
+
+手元に署名鍵が無い環境でも、CI の署名鍵で APK を作れる。性能比較のように
+「配布はしないが、実機で本番と同じ署名の APK を測りたい」場面で使う。
+
+1. Actions > Release > Run workflow
+2. `publish` を **false**（既定）のまま、`versionName` に測りたい版（例 `0.9.0`）を入れて実行
+3. 実行結果の Artifacts から `pictobi-apk-<versionName>` を取得（保持 14 日）
+4. `aapt dump badging` で `versionCode` が想定どおりか確認してから上書きインストール
+
+```powershell
+gh workflow run release.yml --ref main -f publish=false -f versionName=0.9.0
+gh run list --workflow=release.yml --limit 1
+gh run download <run-id> -n pictobi-apk-0.9.0 -D $env:TEMP\pictobi-perf
+```
+
+- `publish=true` にすると GitHub Release まで作る。ただしタグは作られないため、
+  配布するときは従来どおりタグを push する（`--verify-tag` で作れず失敗する）
+- `versionCode` は `versionName` から計算する（`major*10000 + minor*100 + patch`）。
+  端末に入っている版より大きくないと上書きできない
+- `versionName` を空にすると `app/build.gradle.kts` の `defaultVersionName` を使う
+
 ## 5. 署名と内容を確認する
 
 ```powershell
