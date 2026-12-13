@@ -22,10 +22,20 @@ data class BackupStatus(
      * 変更が無いのに書き出しを促さないためのフラグ。
      * 書き出しに成功した時点で false に戻す。
      */
-    val hasChangesSinceExport: Boolean = false
+    val hasChangesSinceExport: Boolean = false,
+    /**
+     * リマインドを先送りした期限 (エポック秒)。0 は先送りしていない。
+     *
+     * メモリ上だけに持つとアプリを再起動した時点で期限が消え、
+     * 条件を満たせば再びバナーが出てしまう。そのため保存先に永続化する。
+     */
+    val snoozedUntilSec: Long = 0L
 ) {
     /** 一度でも書き出したか */
     val hasExported: Boolean get() = lastExportedAtSec > 0L
+
+    /** 現在時刻で先送り中か */
+    fun isSnoozed(nowSec: Long): Boolean = snoozedUntilSec > 0L && nowSec < snoozedUntilSec
 }
 
 /** バックアップの書き出し状況の保存先 */
@@ -44,6 +54,13 @@ interface BackupStatusStore {
      * 「書き出すものが有る」と判断できるよう true にする。
      */
     fun markChanged()
+
+    /**
+     * リマインドを先送りする。
+     *
+     * @param untilSec 次に知らせる期限 (エポック秒)。0 を渡すと先送りを解除する
+     */
+    fun snooze(untilSec: Long)
 }
 
 /**
@@ -62,11 +79,14 @@ class SharedPreferencesBackupStatusStore(context: Context) : BackupStatusStore {
     override fun markExported(atSec: Long) {
         val next = BackupStatus(
             lastExportedAtSec = atSec.coerceAtLeast(0L),
-            hasChangesSinceExport = false
+            hasChangesSinceExport = false,
+            // 書き出したら先送りは不要。次に変更があったときはすぐ知らせてよい
+            snoozedUntilSec = 0L
         )
         prefs.edit {
             putLong(KEY_LAST_EXPORTED, next.lastExportedAtSec)
             putBoolean(KEY_HAS_CHANGES, next.hasChangesSinceExport)
+            putLong(KEY_SNOOZED_UNTIL, next.snoozedUntilSec)
         }
         _status.value = next
     }
@@ -79,14 +99,25 @@ class SharedPreferencesBackupStatusStore(context: Context) : BackupStatusStore {
         _status.value = next
     }
 
+    override fun snooze(untilSec: Long) {
+        val normalized = untilSec.coerceAtLeast(0L)
+        // 期限が変わらないなら書き込まない
+        if (_status.value.snoozedUntilSec == normalized) return
+        val next = _status.value.copy(snoozedUntilSec = normalized)
+        prefs.edit { putLong(KEY_SNOOZED_UNTIL, next.snoozedUntilSec) }
+        _status.value = next
+    }
+
     private fun loadFromPrefs(): BackupStatus = BackupStatus(
         lastExportedAtSec = prefs.getLong(KEY_LAST_EXPORTED, 0L).coerceAtLeast(0L),
-        hasChangesSinceExport = prefs.getBoolean(KEY_HAS_CHANGES, false)
+        hasChangesSinceExport = prefs.getBoolean(KEY_HAS_CHANGES, false),
+        snoozedUntilSec = prefs.getLong(KEY_SNOOZED_UNTIL, 0L).coerceAtLeast(0L)
     )
 
     private companion object {
         const val PREFS_NAME = "backup_status"
         const val KEY_LAST_EXPORTED = "lastExportedAtSec"
         const val KEY_HAS_CHANGES = "hasChangesSinceExport"
+        const val KEY_SNOOZED_UNTIL = "snoozedUntilSec"
     }
 }
