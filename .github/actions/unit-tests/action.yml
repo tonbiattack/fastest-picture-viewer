@@ -1,0 +1,46 @@
+# ユニットテストを実行する共通アクション。
+#
+# Robolectric は android-all の jar をテスト実行時に Maven Central から取得して
+# ~/.m2/repository に置く。この取得が一時的に失敗すると、無関係なテストがまとめて
+# 落ちる (Issue #156, #185)。ワークフローごとに同じ対策を書き写すと漏れるため、
+# キャッシュと再試行をここにまとめる。
+#
+# 再試行は「失敗ログにネットワーク起因の痕跡があるとき」だけ行う。
+# 本物のテスト失敗を再試行で隠さないため、判定は MavenArtifactFetcher /
+# HttpURLConnection の出現に限定する。
+name: Unit tests
+description: Robolectric の依存取得失敗に耐えるユニットテスト実行
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Robolectric android-all
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: |
+          robolectric-${{ runner.os }}-
+
+    - name: Run unit tests
+      shell: bash
+      run: |
+        set -uo pipefail
+        for attempt in 1 2 3; do
+          LOG="${RUNNER_TEMP}/unit-tests-${attempt}.log"
+          if ./gradlew :app:testDebugUnitTest --console=plain --no-daemon 2>&1 | tee "$LOG"; then
+            exit 0
+          fi
+
+          if grep -qE 'MavenArtifactFetcher|java\.io\.IOException at HttpURLConnection' "$LOG"; then
+            echo "::warning::Robolectric の依存取得に失敗しました（試行 ${attempt}/3）。再試行します"
+            sleep 15
+            continue
+          fi
+
+          echo "::error::ユニットテストが失敗しました（ネットワーク起因ではないため再試行しません）"
+          exit 1
+        done
+
+        echo "::error::ユニットテストが 3 回とも失敗しました。Robolectric の取得先か依存関係を確認してください"
+        exit 1
