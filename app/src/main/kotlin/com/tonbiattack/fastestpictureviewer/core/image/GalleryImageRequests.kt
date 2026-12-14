@@ -1,10 +1,14 @@
 package com.tonbiattack.fastestpictureviewer.core.image
 
 import android.content.Context
+import coil.annotation.ExperimentalCoilApi
 import coil.request.ImageRequest
 import coil.size.Precision
 import coil.size.Scale
+import com.tonbiattack.fastestpictureviewer.BuildConfig
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
+import com.tonbiattack.fastestpictureviewer.perf.ImageLoadEventListener
+import com.tonbiattack.fastestpictureviewer.perf.ImageLoadSurface
 
 /**
  * 画像キャッシュのキー生成。
@@ -25,18 +29,38 @@ object GalleryImageCacheKeys {
         "$uri@folder@$modifiedSec@$size"
 }
 
-/** 一覧・ビューア用の画像リクエスト。サイズを指定すると先読みにも使える */
+/**
+ * 一覧・ビューア用の画像リクエスト。サイズを指定すると先読みにも使える。
+ *
+ * 計測ビルド（[BuildConfig.PERF_TRACE] が true）のときだけ、読み込みの発生源と
+ * 元画像のバイト数をリクエストに付ける (Issue #187)。リリースビルドでは
+ * 定数畳み込みでこの分岐ごと消えるため、通常利用のオーバーヘッドは無い。
+ * 付けるのは MediaStore の ID・サイズ・発生源だけで、ファイル名や URI は付けない。
+ */
+@OptIn(ExperimentalCoilApi::class)
 fun galleryImageRequest(
     context: Context,
     uri: String,
     cacheKey: String,
     widthPx: Int? = null,
-    heightPx: Int? = null
+    heightPx: Int? = null,
+    surface: ImageLoadSurface = ImageLoadSurface.GRID,
+    mediaId: Long? = null,
+    bytes: Long = 0L
 ): ImageRequest {
     val builder = ImageRequest.Builder(context)
         .data(uri)
         .memoryCacheKey(cacheKey)
         .diskCacheKey(cacheKey)
+
+    if (BuildConfig.PERF_TRACE) {
+        builder.setParameter(ImageLoadEventListener.PARAM_SURFACE, surface.wireName)
+        builder.setParameter(ImageLoadEventListener.PARAM_CACHE_KEY, cacheKey)
+        builder.setParameter(ImageLoadEventListener.PARAM_BYTES, bytes)
+        if (mediaId != null) {
+            builder.setParameter(ImageLoadEventListener.PARAM_MEDIA_ID, mediaId)
+        }
+    }
 
     if (widthPx != null && heightPx != null) {
         builder.size(widthPx, heightPx)
@@ -48,13 +72,17 @@ fun galleryImageRequest(
 fun ImageItem.toImageRequest(
     context: Context,
     widthPx: Int? = null,
-    heightPx: Int? = null
+    heightPx: Int? = null,
+    surface: ImageLoadSurface = ImageLoadSurface.GRID
 ): ImageRequest = galleryImageRequest(
     context = context,
     uri = uri,
     cacheKey = GalleryImageCacheKeys.forItem(this),
     widthPx = widthPx,
-    heightPx = heightPx
+    heightPx = heightPx,
+    surface = surface,
+    mediaId = mediaId,
+    bytes = size
 )
 
 /**
@@ -67,11 +95,15 @@ fun ImageItem.toImageRequest(
  * - 精度は INEXACT。画面に合わせた縮小であり、原寸一致は要求しない
  * - クロスフェードは切る。スワイプ直後は無い画像から出すため、フェードの待ちが
  *   そのまま「もたつき」に見える
+ *
+ * @param surface 計測上の発生源。先読みから呼ぶときは
+ *   [ImageLoadSurface.VIEWER_PREFETCH] を渡す (Issue #187)
  */
 fun ImageItem.toViewerImageRequest(
     context: Context,
     widthPx: Int,
-    heightPx: Int
+    heightPx: Int,
+    surface: ImageLoadSurface = ImageLoadSurface.VIEWER
 ): ImageRequest {
     val cacheKey = GalleryImageCacheKeys.forItem(this)
     return ImageRequest.Builder(context)
@@ -82,6 +114,14 @@ fun ImageItem.toViewerImageRequest(
         .scale(Scale.FIT)
         .precision(Precision.INEXACT)
         .crossfade(false)
+        .apply {
+            if (BuildConfig.PERF_TRACE) {
+                setParameter(ImageLoadEventListener.PARAM_SURFACE, surface.wireName)
+                setParameter(ImageLoadEventListener.PARAM_CACHE_KEY, cacheKey)
+                setParameter(ImageLoadEventListener.PARAM_BYTES, size)
+                setParameter(ImageLoadEventListener.PARAM_MEDIA_ID, mediaId)
+            }
+        }
         .build()
 }
 
@@ -94,5 +134,7 @@ fun folderThumbnailRequest(
 ): ImageRequest = galleryImageRequest(
     context = context,
     uri = uri,
-    cacheKey = GalleryImageCacheKeys.forFolder(uri, modifiedSec, size)
+    cacheKey = GalleryImageCacheKeys.forFolder(uri, modifiedSec, size),
+    surface = ImageLoadSurface.FOLDER_LIST,
+    bytes = size
 )

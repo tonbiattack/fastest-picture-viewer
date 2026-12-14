@@ -31,3 +31,7 @@ store/icon-1024.png
 
 # AI エージェントのローカル状態
 .commandcode/
+
+# Python のキャッシュ（計測スクリプトの実行で生成される）
+__pycache__/
+*.pyc

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  計測用ビルド（debug）だけで有効にする制御用レシーバ (Issue #187)。
+
+  adb からシナリオの開始・終了、キャッシュのクリア、集計の出力を行う。
+  リリースビルドには含まれないため、通常利用の攻撃面は増えない。
+  計測ビルドでも外部から呼べる必要があるため exported="true" にしている。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <receiver
+            android:name="com.tonbiattack.fastestpictureviewer.perf.PerfControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.tonbiattack.fastestpictureviewer.perf.CONTROL" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

@@ -19,6 +19,7 @@
 | `benchmark.ps1` | 起動・復帰・フォルダ遷移の性能計測（P50/P95）。詳細は [benchmark.md](benchmark.md) |
 | `viewer-benchmark.ps1` | ビューアのスワイプ応答（ドラッグ開始→ページ描画）の計測。詳細は [benchmark.md](benchmark.md#8-ビューアのスワイプ応答issue-101) |
 | `perf-compare/*` | 他社ギャラリーアプリとの比較計測（起動・描画・ジャンク・画像オープン・メモリ）。詳細は [perf-compare/README.md](../scripts/perf-compare/README.md) |
+| `perf/*` | 画像読み込みのキャッシュ当たり・デコード時間・ジャンクの計測（Issue #187）。詳細は [perf/README.md](../scripts/perf/README.md) |
 | `ui_dump.py` | 取得した UI XML の要素一覧（UTF-8 表示用） |
 | `ui_find.py` | 取得した UI XML から指定文字列の要素と中央座標を表示 |
 | `ui_switches.py` | UI XML から `checkable` な要素の `checked` 状態を一覧表示 |
@@ -119,6 +120,25 @@ Robolectric はテスト実行時に `android-all-instrumented` を Maven Centra
 - 実機の計測は対応端末が接続された環境でのみ実行する（CI では動かさない）
 - 端末アニメーションを一時的に 0 にし、終了時に元へ戻す
 - 詳細と結果の読み方は [性能計測](benchmark.md) を参照
+
+## 画像読み込みの計測（perf/run.ps1）
+
+グリッド・ビューア・フォルダ一覧の画像読み込みを、キャッシュの当たり方と時間の内訳で記録する
+（Issue #187）。計測コードはデバッグビルドにだけ入り、リリースビルドには含まれない。
+
+| 目的 | コマンド |
+| --- | --- |
+| 端末を計測向けに整える | `perf\run.ps1 -Command prepare -Serial <serial>` |
+| 1 シナリオを計測 | `perf\run.ps1 -Command run -Serial <serial> -Scenario grid_fast_scroll -ColdCache -Label <名前>` |
+| リリース版のジャンク率だけ測る | `perf\run.ps1 -Command run -Serial <serial> -Package com.tonbiattack.fastestpictureviewer -Scenario grid_fast_scroll` |
+| 状態の確認 | `perf\run.ps1 -Command status -Serial <serial>` |
+| 端末設定を戻す | `perf\run.ps1 -Command restore -Serial <serial>` |
+| 集計の自動テスト | `python -m unittest discover -s scripts/perf -p "test_*.py"` |
+
+- 計測ビルドは `-Pfpv.applicationIdSuffix=.perf` を付けて作り、リリース版と別アプリとして入れる
+  （リリース版の設定・お気に入り・タグ・閲覧位置を壊さない）
+- 実機の写真が写るスクリーンショットは撮らない。画面の確認は `uiautomator dump` のテキストで行う
+- 測定条件・実測値・限界・再実行方法は [benchmark.md の 11 章](benchmark.md#11-画像読み込みの計測issue-187) を参照
 
 ## APK の導入・更新（device.ps1）
 

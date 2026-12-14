@@ -45,6 +45,10 @@ jobs:
       - name: Check i18n resources
         run: python3 scripts/check-i18n.py
 
+      # 画像読み込みの計測スクリプトの集計・シナリオ定義を検査する (Issue #187)
+      - name: Test perf scripts
+        run: python3 -m unittest discover -s scripts/perf -p "test_*.py" -v
+
       # Robolectric の android-all 取得失敗に耐えるキャッシュと再試行は
       # 共通アクションにまとめてある (Issue #156, #185)
       - name: Unit tests

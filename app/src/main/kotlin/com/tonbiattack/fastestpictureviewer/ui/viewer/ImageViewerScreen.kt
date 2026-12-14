@@ -82,6 +82,7 @@ import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.GalleryImageCacheKeys
 import com.tonbiattack.fastestpictureviewer.core.image.toViewerImageRequest
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
+import com.tonbiattack.fastestpictureviewer.perf.ImageLoadSurface
 import com.tonbiattack.fastestpictureviewer.perf.ViewerTrace
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -294,7 +295,14 @@ fun ImageViewerScreen(
                 val image = state.images.getOrNull(index) ?: return@forEach
                 launch {
                     runCatching {
-                        imageLoader.execute(image.toViewerImageRequest(context, width, height))
+                        imageLoader.execute(
+                            image.toViewerImageRequest(
+                                context,
+                                width,
+                                height,
+                                surface = ImageLoadSurface.VIEWER_PREFETCH
+                            )
+                        )
                     }
                 }
             }
@@ -805,3 +813,4 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
+
