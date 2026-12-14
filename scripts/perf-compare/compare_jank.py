@@ -58,6 +58,8 @@ def main() -> int:
     ap.add_argument("--warmup", type=float, default=8.0, help="起動後に待つ秒数")
     ap.add_argument("--gesture", default="up", choices=["up", "down"])
     ap.add_argument("--tap", default=None, help="起動後にタップする座標 x,y（フォルダを開く等）")
+    ap.add_argument("--pre-scroll", type=int, default=0,
+                    help="タップ前にフォルダ一覧をスクロールする回数（大きいフォルダを開くため）")
     ap.add_argument("--after-tap", type=float, default=5.0, help="タップ後に待つ秒数")
     args = ap.parse_args()
 
@@ -66,6 +68,9 @@ def main() -> int:
     time.sleep(2)
     adb(args.serial, "shell", f"am start -n {act}")
     time.sleep(args.warmup)
+    for _ in range(args.pre_scroll):
+        adb(args.serial, "shell", "input swipe 540 1800 540 600 250")
+        time.sleep(0.4)
     if args.tap:
         x, y = args.tap.split(",")
         adb(args.serial, "shell", f"input tap {x} {y}")
@@ -96,3 +101,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

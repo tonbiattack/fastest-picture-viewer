@@ -26,6 +26,7 @@ import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesAutoExportStor
 import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesLastViewedStore
 import com.tonbiattack.fastestpictureviewer.data.SharedPreferencesBackupStatusStore
 import com.tonbiattack.fastestpictureviewer.data.ViewSettingsBackupAccess
+import com.tonbiattack.fastestpictureviewer.perf.ImageLoadEventListener
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepositoryImpl
@@ -378,9 +379,12 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
     /**
      * サムネイル中心のため、メモリは画面表示分、ディスクはアプリキャッシュの一部に制限する。
      * 元画像の複製は保存せず、Coil が縮小デコードした結果のみキャッシュする。
+     *
+     * 計測ビルド（[BuildConfig.PERF_TRACE]）だけ、読み込みの当たり方を記録する
+     * リスナーを付ける (Issue #187)。リリースビルドではこの分岐ごと消える。
      */
-    private fun buildImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
+    private fun buildImageLoader(): ImageLoader {
+        val builder = ImageLoader.Builder(this)
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.15)
@@ -393,5 +397,10 @@ class FastestPictureViewerApplication : Application(), ImageLoaderFactory {
                     .build()
             }
             .crossfade(true)
-            .build()
+        if (BuildConfig.PERF_TRACE) {
+            builder.eventListener(ImageLoadEventListener())
+        }
+        return builder.build()
+    }
 }
+
