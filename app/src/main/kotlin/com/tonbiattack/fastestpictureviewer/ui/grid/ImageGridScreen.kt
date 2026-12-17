@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +84,7 @@ import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.ui.components.ActiveFavoritesFilterBar
 import com.tonbiattack.fastestpictureviewer.ui.components.CompactSearchBar
 import com.tonbiattack.fastestpictureviewer.ui.components.FastScroller
+import com.tonbiattack.fastestpictureviewer.ui.components.ScrollToTopButton
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.res.Configuration
 import androidx.compose.ui.res.stringResource
@@ -289,9 +291,9 @@ fun ImageGridScreen(
                     )
                 }
                 state.allImages.isEmpty() -> {
-                    Text(
-                        stringResource(R.string.common_no_images),
-                        modifier = Modifier.align(Alignment.Center)
+                    EmptyGridMessage(
+                        text = stringResource(R.string.common_no_images),
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
                 !state.isScrollRestored -> {
@@ -302,13 +304,13 @@ fun ImageGridScreen(
                     )
                 }
                 state.images.isEmpty() -> {
-                    Text(
+                    EmptyGridMessage(
                         text = if (state.isFiltered) {
                             stringResource(R.string.grid_no_search_results)
                         } else {
                             stringResource(R.string.common_no_images)
                         },
-                        modifier = Modifier.align(Alignment.Center)
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
                 else -> {
@@ -506,6 +508,14 @@ fun ImageGridScreen(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .fillMaxHeight()
+                            )
+                            // ワンタップで先頭へ戻る (Issue #200)。
+                            // FastScroller (右端 28dp) と重ならないよう右に余白を取る
+                            ScrollToTopButton(
+                                state = gridState,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 36.dp, bottom = 16.dp)
                             )
                         }
                     }
@@ -722,5 +732,25 @@ private data class ImageGridStarMetrics(
             columns == 4 -> ImageGridStarMetrics(42.dp, 24.dp, 16.dp)
             else -> ImageGridStarMetrics(48.dp, 26.dp, 17.dp)
         }
+    }
+}
+
+/**
+ * 画像が無いときの案内。
+ *
+ * 空の一覧でも引っ張って更新できるよう、縦スクロール可能な領域に置く (Issue #200)。
+ */
+@Composable
+private fun EmptyGridMessage(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            textAlign = TextAlign.Center
+        )
     }
 }

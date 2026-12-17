@@ -12,6 +12,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -586,7 +589,9 @@ fun ImageViewerScreen(
                             } else {
                                 immersive = !immersive
                             }
-                        }
+                        },
+                        // 下へ引っ張ると閉じる (Issue #200)
+                        onSwipeDown = closeViewer
                     )
                 }
                 if (!hideChrome && state.images.size > 1) {
@@ -762,7 +767,9 @@ private fun ZoomableImage(
     image: ImageItem,
     widthPx: Int,
     heightPx: Int,
-    onSingleTap: () -> Unit
+    onSingleTap: () -> Unit,
+    /** 等倍のまま下へ引っ張って離したときに呼ばれる。ビューアを閉じる (Issue #200) */
+    onSwipeDown: () -> Unit
 ) {
     val context = LocalContext.current
     // 先読みと同じサイズ・精度で要求する。ここが揃っていないとメモリキャッシュが
@@ -773,6 +780,9 @@ private fun ZoomableImage(
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    // 下へ引っ張っている量。指を離すと判定に使い、その後 0 に戻す
+    var dismissDragPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current.density
 
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
         val newScale = (scale * zoomChange).coerceIn(1f, 5f)
@@ -826,7 +836,30 @@ private fun ZoomableImage(
             .transformable(
                 state = transformState,
                 canPan = { scale > 1f }
-            ),
+            )
+            // 等倍のまま下へ引っ張ると閉じる (Issue #200)。
+            // ズーム中はパン操作を優先するため受け付けない。横スワイプは Pager に渡す
+            .pointerInput(image.uri, scale) {
+                if (scale > 1f) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        val threshold = ViewerDismissGesture.thresholdPx(
+                            viewportHeightPx = viewportSize.height,
+                            density = density
+                        )
+                        if (ViewerDismissGesture.shouldClose(dismissDragPx, threshold)) {
+                            onSwipeDown()
+                        }
+                        dismissDragPx = 0f
+                    },
+                    onDragCancel = { dismissDragPx = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        // 下方向だけ追従させる
+                        dismissDragPx = (dismissDragPx + dragAmount).coerceAtLeast(0f)
+                        change.consume()
+                    }
+                )
+            },
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
@@ -840,7 +873,15 @@ private fun ZoomableImage(
                     scaleX = scale
                     scaleY = scale
                     translationX = offset.x
-                    translationY = offset.y
+                    // 下へ引っ張っている分だけ画像も下げ、少し暗くする (Issue #200)
+                    translationY = offset.y + dismissDragPx
+                    alpha = ViewerDismissGesture.imageAlpha(
+                        dragDistancePx = dismissDragPx,
+                        thresholdPx = ViewerDismissGesture.thresholdPx(
+                            viewportHeightPx = viewportSize.height,
+                            density = density
+                        )
+                    )
                 }
         )
     }
