@@ -71,7 +71,7 @@ If the SD card is removed, this will not run.</item>
         <item quantity="one">Move the %1$d photo in \"%2$s\" to the device\'s trash?</item>
         <item quantity="other">Move all %1$d photos in \"%2$s\" to the device\'s trash?</item>
     </plurals>
-    <string name="folder_trash_note">You can restore them from the device\'s trash while they are kept there. Favorites and tags on them are removed from this app. How many days they stay depends on your device, so we can\'t guarantee it.</string>
+    <string name="folder_trash_note">If your device has a trash, you can restore them from there while they are kept. Favorites and tags on them are removed from this app. How many days they stay depends on your device, so we can\'t guarantee it.</string>
     <string name="folder_selection_summary">Selected: %1$d / in results: %2$d</string>
     <plurals name="folder_bulk_tag_selected">
         <item quantity="one">Apply tags to %1$d selected folder</item>
