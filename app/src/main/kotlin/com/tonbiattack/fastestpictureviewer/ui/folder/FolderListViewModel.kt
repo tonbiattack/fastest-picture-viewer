@@ -2,8 +2,8 @@ package com.tonbiattack.fastestpictureviewer.ui.folder
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
-import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletionQueue
+import com.tonbiattack.fastestpictureviewer.core.media.ImageTrash
+import com.tonbiattack.fastestpictureviewer.core.media.ImageTrashQueue
 import com.tonbiattack.fastestpictureviewer.core.util.FolderNames
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.data.BackupReminder
@@ -261,10 +261,10 @@ class FolderListViewModel(
     /** 現在時刻 (テスト差し替え用) */
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
     /**
-     * この OS が削除要求に対応しているか (Issue #195)。
+     * この OS がゴミ箱移動の要求に対応しているか (Issue #202)。
      * テストでは実機に依存させないよう差し替えられるようにしておく。
      */
-    private val deletionSupported: () -> Boolean = { ImageDeletion.isSupported() }
+    private val trashSupported: () -> Boolean = { ImageTrash.isSupported() }
 ) : ViewModel() {
 
     /** 一覧の初回表示までの時間計測用 (JVM 単体テストでも動くよう System.nanoTime を使う) */
@@ -784,112 +784,112 @@ class FolderListViewModel(
         lastCleanupMessage.value = null
     }
 
-    // ---- フォルダの削除 (Issue #195) ----
+    // ---- フォルダ内画像のゴミ箱移動 (Issue #202) ----
 
-    /** 削除の確認ダイアログに出すフォルダ。null なら表示しない */
-    private val _folderDeleteTarget = MutableStateFlow<FolderUiModel?>(null)
-    val folderDeleteTarget: StateFlow<FolderUiModel?> = _folderDeleteTarget.asStateFlow()
+    /** ゴミ箱移動の確認ダイアログに出すフォルダ。null なら表示しない */
+    private val _folderTrashTarget = MutableStateFlow<FolderUiModel?>(null)
+    val folderTrashTarget: StateFlow<FolderUiModel?> = _folderTrashTarget.asStateFlow()
 
     /**
      * 承認待ちの対象を 1 回分ずつ取り出すキュー。
      * 枚数が多いフォルダでも、OS の確認ダイアログを分けて出せるようにする。
      */
-    private var deleteQueue: ImageDeletionQueue? = null
+    private var trashQueue: ImageTrashQueue? = null
 
     /** いま OS に承認を求めている対象 */
-    private var currentDeleteBatch: List<String> = emptyList()
+    private var currentTrashBatch: List<String> = emptyList()
 
-    /** この削除で承認された枚数 (結果メッセージ用) */
-    private var deletedCount = 0
+    /** この移動で承認された枚数 (結果メッセージ用) */
+    private var trashedCount = 0
 
-    /** OS に渡す削除対象。null でなければ画面が確認ダイアログを出す */
-    private val _deleteRequestUris = MutableStateFlow<List<String>?>(null)
-    val deleteRequestUris: StateFlow<List<String>?> = _deleteRequestUris.asStateFlow()
+    /** OS に渡す移動対象。null でなければ画面が確認ダイアログを出す */
+    private val _trashRequestUris = MutableStateFlow<List<String>?>(null)
+    val trashRequestUris: StateFlow<List<String>?> = _trashRequestUris.asStateFlow()
 
-    /** 削除の結果メッセージ。表示後に [clearDeleteMessage] で消す */
-    val lastDeleteMessage = MutableStateFlow<UserMessage?>(null)
+    /** 移動の結果メッセージ。表示後に [clearTrashMessage] で消す */
+    val lastTrashMessage = MutableStateFlow<UserMessage?>(null)
 
-    /** フォルダ削除の確認ダイアログを開く */
-    fun requestDeleteFolder(folder: FolderUiModel) {
-        if (!deletionSupported()) {
-            lastDeleteMessage.value = UserMessage.Text(R.string.delete_unsupported)
+    /** フォルダ内画像のゴミ箱移動の確認ダイアログを開く */
+    fun requestTrashFolder(folder: FolderUiModel) {
+        if (!trashSupported()) {
+            lastTrashMessage.value = UserMessage.Text(R.string.trash_unsupported)
             return
         }
         if (folder.imageCount <= 0) {
-            lastDeleteMessage.value = UserMessage.Text(R.string.delete_no_target)
+            lastTrashMessage.value = UserMessage.Text(R.string.trash_no_target)
             return
         }
-        _folderDeleteTarget.value = folder
+        _folderTrashTarget.value = folder
     }
 
     /** 確認ダイアログを閉じる */
-    fun cancelDeleteFolder() {
-        _folderDeleteTarget.value = null
+    fun cancelTrashFolder() {
+        _folderTrashTarget.value = null
     }
 
     /**
-     * 確認ダイアログで「削除」が押されたとき。
+     * 確認ダイアログで「ゴミ箱へ移動」が押されたとき。
      * フォルダ内の画像を読み出し、最初の承認要求を作る。
      */
-    fun confirmDeleteFolder() {
-        val folder = _folderDeleteTarget.value ?: return
-        _folderDeleteTarget.value = null
+    fun confirmTrashFolder() {
+        val folder = _folderTrashTarget.value ?: return
+        _folderTrashTarget.value = null
         viewModelScope.launch {
             val images = runCatching { repository.observeImages(folder.folderKey).first() }
                 .getOrDefault(emptyList())
             val uris = images.map { it.id }
             if (uris.isEmpty()) {
-                lastDeleteMessage.value = UserMessage.Text(R.string.delete_no_target)
+                lastTrashMessage.value = UserMessage.Text(R.string.trash_no_target)
                 return@launch
             }
-            deleteQueue = ImageDeletionQueue(uris)
-            deletedCount = 0
-            emitNextDeleteBatch()
+            trashQueue = ImageTrashQueue(uris)
+            trashedCount = 0
+            emitNextTrashBatch()
         }
     }
 
     /** 次の 1 回分を画面へ渡す。残りが無ければ結果をまとめる */
-    private fun emitNextDeleteBatch() {
-        val queue = deleteQueue
+    private fun emitNextTrashBatch() {
+        val queue = trashQueue
         if (queue == null || !queue.hasMore) {
-            finishDelete()
+            finishTrash()
             return
         }
-        currentDeleteBatch = queue.take()
-        _deleteRequestUris.value = currentDeleteBatch
+        currentTrashBatch = queue.take()
+        _trashRequestUris.value = currentTrashBatch
     }
 
     /** 画面が確認ダイアログを出した直後に呼ぶ (同じ要求で二重に起動しないようにする) */
-    fun onDeleteRequestLaunched() {
-        _deleteRequestUris.value = null
+    fun onTrashRequestLaunched() {
+        _trashRequestUris.value = null
     }
 
-    /** 削除要求を作れなかったときに画面が呼ぶ */
-    fun onDeleteRequestFailed() {
-        deleteQueue = null
-        currentDeleteBatch = emptyList()
-        _deleteRequestUris.value = null
-        deletedCount = 0
-        lastDeleteMessage.value = UserMessage.Text(R.string.delete_failed)
+    /** ゴミ箱移動の要求を作れなかったときに画面が呼ぶ */
+    fun onTrashRequestFailed() {
+        trashQueue = null
+        currentTrashBatch = emptyList()
+        _trashRequestUris.value = null
+        trashedCount = 0
+        lastTrashMessage.value = UserMessage.Text(R.string.trash_failed)
     }
 
     /**
      * OS の確認ダイアログの結果を受け取る。
      * 承認された分だけ記録を取り除き、残りがあれば次の承認要求へ進む。
      */
-    fun onDeleteResult(approved: Boolean) {
-        val batch = currentDeleteBatch
+    fun onTrashResult(approved: Boolean) {
+        val batch = currentTrashBatch
         if (batch.isEmpty()) return
         if (!approved) {
-            val done = deletedCount
-            deleteQueue = null
-            currentDeleteBatch = emptyList()
-            _deleteRequestUris.value = null
-            deletedCount = 0
-            lastDeleteMessage.value = if (done > 0) {
-                UserMessage.Plural(R.plurals.delete_partial_cancelled, done)
+            val done = trashedCount
+            trashQueue = null
+            currentTrashBatch = emptyList()
+            _trashRequestUris.value = null
+            trashedCount = 0
+            lastTrashMessage.value = if (done > 0) {
+                UserMessage.Plural(R.plurals.trash_partial_cancelled, done)
             } else {
-                UserMessage.Text(R.string.delete_cancelled)
+                UserMessage.Text(R.string.trash_cancelled)
             }
             refreshStaleCount()
             return
@@ -897,39 +897,39 @@ class FolderListViewModel(
         viewModelScope.launch {
             val result = runCatching { repository.forgetDeletedImages(batch) }
             if (result.isFailure) {
-                deleteQueue = null
-                currentDeleteBatch = emptyList()
-                _deleteRequestUris.value = null
-                deletedCount = 0
-                lastDeleteMessage.value = UserMessage.Text(R.string.delete_failed)
+                trashQueue = null
+                currentTrashBatch = emptyList()
+                _trashRequestUris.value = null
+                trashedCount = 0
+                lastTrashMessage.value = UserMessage.Text(R.string.trash_failed)
                 refreshStaleCount()
                 return@launch
             }
             // 利用者が承認した枚数を結果として伝える
-            deletedCount += batch.size
-            currentDeleteBatch = emptyList()
-            emitNextDeleteBatch()
+            trashedCount += batch.size
+            currentTrashBatch = emptyList()
+            emitNextTrashBatch()
         }
     }
 
-    /** 削除の結果をまとめて表示用メッセージにする */
-    private fun finishDelete() {
-        deleteQueue = null
-        currentDeleteBatch = emptyList()
-        _deleteRequestUris.value = null
-        val done = deletedCount
-        deletedCount = 0
-        lastDeleteMessage.value = if (done > 0) {
-            UserMessage.Plural(R.plurals.delete_done, done)
+    /** 移動の結果をまとめて表示用メッセージにする */
+    private fun finishTrash() {
+        trashQueue = null
+        currentTrashBatch = emptyList()
+        _trashRequestUris.value = null
+        val done = trashedCount
+        trashedCount = 0
+        lastTrashMessage.value = if (done > 0) {
+            UserMessage.Plural(R.plurals.trash_done, done)
         } else {
-            UserMessage.Text(R.string.delete_no_target)
+            UserMessage.Text(R.string.trash_no_target)
         }
         refreshStaleCount()
     }
 
-    /** 削除の結果メッセージを消す */
-    fun clearDeleteMessage() {
-        lastDeleteMessage.value = null
+    /** 移動の結果メッセージを消す */
+    fun clearTrashMessage() {
+        lastTrashMessage.value = null
     }
 
     /**

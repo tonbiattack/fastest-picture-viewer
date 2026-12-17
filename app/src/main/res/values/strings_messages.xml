@@ -11,19 +11,19 @@
     <string name="deletion_skipped_volume">Skipped applying deletions because the storage could not be read.</string>
     <string name="deletion_skipped_too_large">Skipped applying deletions because the number of deletions was unusually large.</string>
 
-    <!-- 写真の削除 (Issue #180) -->
-    <string name="delete_unsupported">Deleting photos from the app needs Android 11 or later. Use the device\'s Gallery app instead.</string>
-    <string name="delete_cancelled">Deletion was cancelled.</string>
-    <string name="delete_failed">Couldn\'t delete. The photo is still on this device.</string>
-    <string name="delete_no_target">There is nothing to delete.</string>
-    <string name="delete_target_gone">The photo is already gone.</string>
-    <plurals name="delete_done">
-        <item quantity="one">Deleted %1$d photo.</item>
-        <item quantity="other">Deleted %1$d photos.</item>
+    <!-- 写真のゴミ箱移動 (Issue #202) -->
+    <string name="trash_unsupported">Moving photos to the trash needs Android 11 or later. Use the device\'s Gallery app instead.</string>
+    <string name="trash_cancelled">Moving to the trash was cancelled.</string>
+    <string name="trash_failed">Couldn\'t move it to the trash. The photo is still on this device.</string>
+    <string name="trash_no_target">There is nothing to move.</string>
+    <string name="trash_target_gone">The photo is already gone.</string>
+    <plurals name="trash_done">
+        <item quantity="one">Moved %1$d photo to the trash.</item>
+        <item quantity="other">Moved %1$d photos to the trash.</item>
     </plurals>
-    <plurals name="delete_partial_cancelled">
-        <item quantity="one">Deleted %1$d photo. The rest was cancelled.</item>
-        <item quantity="other">Deleted %1$d photos. The rest was cancelled.</item>
+    <plurals name="trash_partial_cancelled">
+        <item quantity="one">Moved %1$d photo to the trash. The rest was cancelled.</item>
+        <item quantity="other">Moved %1$d photos to the trash. The rest was cancelled.</item>
     </plurals>
 
     <!-- 実体の無い行の整理 -->

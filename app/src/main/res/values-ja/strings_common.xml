@@ -23,6 +23,8 @@
 
     <string name="common_delete">削除</string>
 
+    <string name="common_move_to_trash">ゴミ箱へ移動</string>
+
     <string name="common_back">戻る</string>
 
     <string name="common_done">完了</string>

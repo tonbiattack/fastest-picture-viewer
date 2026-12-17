@@ -6,7 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
+import com.tonbiattack.fastestpictureviewer.core.media.ImageTrash
 import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 
 import kotlin.math.roundToInt
@@ -214,43 +214,43 @@ fun FolderListScreen(
     // 見つからない画像の整理の確認ダイアログ (Issue #80)
     var showCleanupDialog by remember { mutableStateOf(false) }
 
-    // ---- フォルダ内の画像の削除 (Issue #195) ----
+    // ---- フォルダ内画像のゴミ箱移動 (Issue #202) ----
 
     val appContext = LocalContext.current
-    // OS の削除確認ダイアログの結果を受け取る。承認されると次のバッチへ進む
-    val deleteLauncher = rememberLauncherForActivityResult(
+    // OS のゴミ箱移動の確認ダイアログの結果を受け取る。承認されると次のバッチへ進む
+    val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        viewModel.onDeleteResult(result.resultCode == Activity.RESULT_OK)
+        viewModel.onTrashResult(result.resultCode == Activity.RESULT_OK)
     }
-    val folderDeleteTarget by viewModel.folderDeleteTarget.collectAsStateWithLifecycle()
-    val deleteRequestUris by viewModel.deleteRequestUris.collectAsStateWithLifecycle()
-    val lastDeleteMessage by viewModel.lastDeleteMessage.collectAsStateWithLifecycle()
+    val folderTrashTarget by viewModel.folderTrashTarget.collectAsStateWithLifecycle()
+    val trashRequestUris by viewModel.trashRequestUris.collectAsStateWithLifecycle()
+    val lastTrashMessage by viewModel.lastTrashMessage.collectAsStateWithLifecycle()
     // 非対応の古い OS ではメニュー項目を出さない
-    val folderDeletionSupported = remember { ImageDeletion.isSupported() }
+    val folderTrashSupported = remember { ImageTrash.isSupported() }
 
     // ViewModel がバッチを用意したら、まとめて OS の確認ダイアログを出す。
-    // 大量に削除する場合は 500 件ずつに分かれるが、確認は 1 回で済ませる
-    LaunchedEffect(deleteRequestUris) {
-        val uris = deleteRequestUris?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
-        val sender = ImageDeletion.createDeleteRequest(
+    // 大量に移動する場合は 500 件ずつに分かれるが、確認は 1 回で済ませる
+    LaunchedEffect(trashRequestUris) {
+        val uris = trashRequestUris?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        val sender = ImageTrash.createRequest(
             appContext.contentResolver,
             uris.map(Uri::parse)
         )
         if (sender == null) {
-            viewModel.onDeleteRequestFailed()
+            viewModel.onTrashRequestFailed()
         } else {
             // 結果待ちの間に再度起動しないよう、先にフラグを落とす
-            viewModel.onDeleteRequestLaunched()
-            deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+            viewModel.onTrashRequestLaunched()
+            trashLauncher.launch(IntentSenderRequest.Builder(sender).build())
         }
     }
 
-    // 削除の結果は一覧に戻った後も伝わるよう Toast で出す
-    LaunchedEffect(lastDeleteMessage) {
-        val message = lastDeleteMessage ?: return@LaunchedEffect
+    // 移動の結果は一覧に戻った後も伝わるよう Toast で出す
+    LaunchedEffect(lastTrashMessage) {
+        val message = lastTrashMessage ?: return@LaunchedEffect
         Toast.makeText(appContext, message.resolve(appContext), Toast.LENGTH_SHORT).show()
-        viewModel.clearDeleteMessage()
+        viewModel.clearTrashMessage()
     }
 
     // 検索が終わったら選択モードも解除する
@@ -634,10 +634,10 @@ fun FolderListScreen(
                                 tagEditorSelected = folder.tags.mapTo(hashSetOf()) { it.tagId }
                                 tagEditorFolder = folder
                             },
-                            onDeleteRequest = { folder ->
-                                viewModel.requestDeleteFolder(folder)
+                            onTrashRequest = { folder ->
+                                viewModel.requestTrashFolder(folder)
                             },
-                            deletionSupported = folderDeletionSupported,
+                            trashSupported = folderTrashSupported,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
@@ -755,17 +755,17 @@ fun FolderListScreen(
         )
     }
 
-    // フォルダ内の画像をまとめて削除する前の確認 (Issue #195)。
+    // フォルダ内の画像をまとめてゴミ箱へ移す前の確認 (Issue #202)。
     // フォルダ自体は消さず、中の画像だけを対象にする
-    folderDeleteTarget?.let { target ->
+    folderTrashTarget?.let { target ->
         AlertDialog(
-            onDismissRequest = { viewModel.cancelDeleteFolder() },
-            title = { Text(stringResource(R.string.folder_delete_title)) },
+            onDismissRequest = { viewModel.cancelTrashFolder() },
+            title = { Text(stringResource(R.string.folder_trash_title)) },
             text = {
                 Column {
                     Text(
                         pluralStringResource(
-                            R.plurals.folder_delete_message,
+                            R.plurals.folder_trash_message,
                             target.imageCount.toInt(),
                             target.imageCount,
                             target.folderName
@@ -773,22 +773,22 @@ fun FolderListScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(R.string.folder_delete_note),
+                        stringResource(R.string.folder_trash_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.confirmDeleteFolder() }) {
+                TextButton(onClick = { viewModel.confirmTrashFolder() }) {
                     Text(
-                        stringResource(R.string.common_delete),
+                        stringResource(R.string.common_move_to_trash),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelDeleteFolder() }) {
+                TextButton(onClick = { viewModel.cancelTrashFolder() }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -945,10 +945,10 @@ private fun FolderGrid(
     selectedKeys: Set<String>,
     onToggleSelection: (String) -> Unit,
     onEditTags: (FolderUiModel) -> Unit,
-    /** フォルダ内の画像をまとめて削除する (Issue #195) */
-    onDeleteRequest: (FolderUiModel) -> Unit,
-    /** OS が削除要求に対応しているか (Android 11 以降) */
-    deletionSupported: Boolean,
+    /** フォルダ内の画像をまとめてゴミ箱へ移す (Issue #202) */
+    onTrashRequest: (FolderUiModel) -> Unit,
+    /** OS がゴミ箱移動の要求に対応しているか (Android 11 以降) */
+    trashSupported: Boolean,
     /** 代表サムネイルの読み込みに失敗したフォルダの通知 (Issue #77) */
     onThumbnailError: (FolderUiModel) -> Unit,
     modifier: Modifier = Modifier
@@ -1004,8 +1004,8 @@ private fun FolderGrid(
                     onFavoriteToggle = { onFavoriteToggle(folder) },
                     onExcludeRequest = { onExcludeRequest(folder) },
                     onEditTags = { onEditTags(folder) },
-                    onDeleteRequest = { onDeleteRequest(folder) },
-                    canDelete = deletionSupported && folder.imageCount > 0,
+                    onTrashRequest = { onTrashRequest(folder) },
+                    canTrash = trashSupported && folder.imageCount > 0,
                     onThumbnailError = { onThumbnailError(folder) },
                     onLongClick = {
                         if (selectionMode) {
@@ -1111,10 +1111,10 @@ private fun FolderGridCell(
     onFavoriteToggle: () -> Unit,
     onExcludeRequest: () -> Unit,
     onEditTags: () -> Unit,
-    /** フォルダ内の画像をまとめて削除する (Issue #195) */
-    onDeleteRequest: () -> Unit,
-    /** 削除メニューを出すか (画像が 1 枚以上あり、OS が対応している場合のみ) */
-    canDelete: Boolean,
+    /** フォルダ内の画像をまとめてゴミ箱へ移す (Issue #202) */
+    onTrashRequest: () -> Unit,
+    /** ゴミ箱移動メニューを出すか (画像が 1 枚以上あり、OS が対応している場合のみ) */
+    canTrash: Boolean,
     onLongClick: () -> Unit,
     /** 代表サムネイルの読み込みに失敗したときの通知 (Issue #77) */
     onThumbnailError: () -> Unit = {}
@@ -1324,20 +1324,20 @@ private fun FolderGridCell(
                     onExcludeRequest()
                 }
             )
-            // フォルダ内の画像をまとめて削除する (Issue #195)。
+            // フォルダ内の画像をまとめてゴミ箱へ移す (Issue #202)。
             // 取り返しがつかないため、他の操作と区切って一番下に置く
-            if (canDelete) {
+            if (canTrash) {
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = {
                         Text(
-                            stringResource(R.string.folder_delete_menu),
+                            stringResource(R.string.folder_trash_menu),
                             color = MaterialTheme.colorScheme.error
                         )
                     },
                     onClick = {
                         menuExpanded = false
-                        onDeleteRequest()
+                        onTrashRequest()
                     }
                 )
             }

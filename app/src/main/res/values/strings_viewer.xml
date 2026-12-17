@@ -22,11 +22,11 @@
     <string name="viewer_resolution">Resolution</string>
     <string name="viewer_share_image">Share image</string>
     <string name="viewer_share_no_app">No app found to share with</string>
-    <!-- 画像の削除 (Issue #180) -->
-    <string name="viewer_delete_image">Delete this image</string>
-    <string name="viewer_delete_title">Delete image</string>
-    <string name="viewer_delete_message">Delete \"%1$s\" from this device?</string>
-    <string name="viewer_delete_note">The photo file is deleted. You can\'t undo this from the app.</string>
+    <!-- 画像のゴミ箱移動 (Issue #202) -->
+    <string name="viewer_trash_image">Move this image to trash</string>
+    <string name="viewer_trash_title">Move image to trash</string>
+    <string name="viewer_trash_message">Move \"%1$s\" to the device\'s trash?</string>
+    <string name="viewer_trash_note">You can restore it from the device\'s trash while it is kept there. How many days it stays depends on your device, so we can\'t guarantee it.</string>
     <plurals name="viewer_slideshow_interval_seconds">
         <item quantity="one">%1$d sec</item>
         <item quantity="other">%1$d sec</item>

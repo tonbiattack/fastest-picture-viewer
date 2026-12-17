@@ -21,11 +21,11 @@
     <string name="viewer_resolution">解像度</string>
     <string name="viewer_share_image">画像を共有</string>
     <string name="viewer_share_no_app">共有できるアプリが見つかりません</string>
-    <!-- 画像の削除 (Issue #180) -->
-    <string name="viewer_delete_image">この画像を削除</string>
-    <string name="viewer_delete_title">画像を削除</string>
-    <string name="viewer_delete_message">「%1$s」を端末から削除しますか？</string>
-    <string name="viewer_delete_note">写真のファイルが削除されます。アプリからは元に戻せません。</string>
+    <!-- 画像のゴミ箱移動 (Issue #202) -->
+    <string name="viewer_trash_image">この画像をゴミ箱へ移動</string>
+    <string name="viewer_trash_title">画像をゴミ箱へ移動</string>
+    <string name="viewer_trash_message">「%1$s」を端末のゴミ箱へ移動しますか？</string>
+    <string name="viewer_trash_note">ゴミ箱に残っている間は、端末側から復元できます。残る日数は端末によって異なり、保証されません。</string>
     <plurals name="viewer_slideshow_interval_seconds">
         <item quantity="other">%1$d秒</item>
     </plurals>

@@ -85,7 +85,7 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.memory.MemoryCache
 import com.tonbiattack.fastestpictureviewer.R
-import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
+import com.tonbiattack.fastestpictureviewer.core.media.ImageTrash
 import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.GalleryImageCacheKeys
@@ -136,24 +136,24 @@ fun ImageViewerScreen(
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableStateOf(0f) }
 
-    // ---- 画像の削除 (Issue #195) ----
+    // ---- 画像のゴミ箱移動 (Issue #202) ----
 
-    // OS の削除確認ダイアログの結果を受け取る
-    val deleteLauncher = rememberLauncherForActivityResult(
+    // OS のゴミ箱移動の確認ダイアログの結果を受け取る
+    val trashLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        viewModel.onDeleteResult(result.resultCode == Activity.RESULT_OK)
+        viewModel.onTrashResult(result.resultCode == Activity.RESULT_OK)
     }
-    val deleteTargetId by viewModel.deleteTarget.collectAsStateWithLifecycle()
-    val deleteMessage by viewModel.deleteMessage.collectAsStateWithLifecycle()
+    val trashTargetId by viewModel.trashTarget.collectAsStateWithLifecycle()
+    val trashMessage by viewModel.trashMessage.collectAsStateWithLifecycle()
     // 非対応の古い OS ではメニュー項目自体を出さない
-    val deletionSupported = remember { ImageDeletion.isSupported() }
+    val trashSupported = remember { ImageTrash.isSupported() }
 
-    // 削除の結果は画面を閉じた後も伝わるよう Toast で出す
-    LaunchedEffect(deleteMessage) {
-        val message = deleteMessage ?: return@LaunchedEffect
+    // 移動の結果は画面を閉じた後も伝わるよう Toast で出す
+    LaunchedEffect(trashMessage) {
+        val message = trashMessage ?: return@LaunchedEffect
         Toast.makeText(context, message.resolve(context), Toast.LENGTH_SHORT).show()
-        viewModel.clearDeleteMessage()
+        viewModel.clearTrashMessage()
     }
 
     // 先読みと表示で同じデコードサイズを使う (Issue #101)。
@@ -209,7 +209,7 @@ fun ImageViewerScreen(
         if (immersive) immersive = false else closeViewer()
     }
 
-    // 削除の結果、1 枚も残らなくなったら一覧へ戻る。
+    // 移動の結果、1 枚も残らなくなったら一覧へ戻る。
     // 最初から空の状態で開かれた場合は閉じない (戻り先が分からなくなるため)
     var hadImages by remember { mutableStateOf(false) }
     LaunchedEffect(state.images.isEmpty()) {
@@ -353,23 +353,23 @@ fun ImageViewerScreen(
         ImageInfoSheet(image = currentImage, onDismiss = { showInfo = false })
     }
 
-    // 削除前の確認。実際に消えるのは OS のダイアログで承認した後
-    if (deleteTargetId != null) {
-        val target = state.images.firstOrNull { it.id == deleteTargetId }
+    // 移動前の確認。実際にゴミ箱へ移るのは OS のダイアログで承認した後
+    if (trashTargetId != null) {
+        val target = state.images.firstOrNull { it.id == trashTargetId }
         AlertDialog(
-            onDismissRequest = { viewModel.cancelDelete() },
-            title = { Text(stringResource(R.string.viewer_delete_title)) },
+            onDismissRequest = { viewModel.cancelTrash() },
+            title = { Text(stringResource(R.string.viewer_trash_title)) },
             text = {
                 Column {
                     Text(
                         stringResource(
-                            R.string.viewer_delete_message,
+                            R.string.viewer_trash_message,
                             target?.displayName ?: ""
                         )
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(R.string.viewer_delete_note),
+                        stringResource(R.string.viewer_trash_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -379,30 +379,30 @@ fun ImageViewerScreen(
                 TextButton(
                     onClick = {
                         // 対象の URI を確定してから OS の確認ダイアログを出す
-                        val uris = viewModel.beginDelete()
+                        val uris = viewModel.beginTrash()
                         val sender = uris?.let { ids ->
-                            ImageDeletion.createDeleteRequest(
+                            ImageTrash.createRequest(
                                 context.contentResolver,
                                 ids.map(Uri::parse)
                             )
                         }
                         if (sender == null) {
-                            viewModel.onDeleteRequestFailed()
+                            viewModel.onTrashRequestFailed()
                         } else {
-                            deleteLauncher.launch(
+                            trashLauncher.launch(
                                 IntentSenderRequest.Builder(sender).build()
                             )
                         }
                     }
                 ) {
                     Text(
-                        stringResource(R.string.common_delete),
+                        stringResource(R.string.common_move_to_trash),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelDelete() }) {
+                TextButton(onClick = { viewModel.cancelTrash() }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -456,7 +456,7 @@ fun ImageViewerScreen(
                                     onClick = {
                                         val target = viewModel.randomJumpTarget(currentIndex)
                                             ?: return@IconButton
-                                        // 取得直後に削除された場合に備え、必ず現在の一覧で確認する
+                                        // 取得直後にゴミ箱へ移された場合に備え、必ず現在の一覧で確認する
                                         if (state.images.getOrNull(target) == null) return@IconButton
                                         scope.launch { pagerState.scrollToPage(target) }
                                     }
@@ -511,20 +511,20 @@ fun ImageViewerScreen(
                                             showInfo = true
                                         }
                                     )
-                                    // この画像を削除する (Issue #195)。
+                                    // この画像をゴミ箱へ移す (Issue #202)。
                                     // 誤操作を避けるため、項目を他の操作と区切る
-                                    if (deletionSupported) {
+                                    if (trashSupported) {
                                         HorizontalDivider()
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    stringResource(R.string.viewer_delete_image),
+                                                    stringResource(R.string.viewer_trash_image),
                                                     color = MaterialTheme.colorScheme.error
                                                 )
                                             },
                                             onClick = {
                                                 menuExpanded = false
-                                                viewModel.requestDelete(currentImage.id)
+                                                viewModel.requestTrash(currentImage.id)
                                             }
                                         )
                                     }
