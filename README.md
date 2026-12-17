@@ -193,6 +193,7 @@ Issue・Pull Request を歓迎します。
 | [ビルド環境](docs/build-environment.md) | Windows 11 のセットアップ |
 | [スクリプト](docs/scripts.md) | ビルド・実機操作・UI 補助 |
 | [UX バックログ](docs/ux-backlog.md) | 採用・保留・不採用の判断 |
+| [技術記事（下書き）](docs/technical-article-ja.md) | 技術スタック・設計・実装の解説。Qiita / Zenn 公開用の下書き |
 
 ## プライバシー
 
