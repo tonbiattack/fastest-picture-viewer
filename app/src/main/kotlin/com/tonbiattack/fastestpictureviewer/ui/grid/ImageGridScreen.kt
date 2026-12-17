@@ -312,7 +312,8 @@ fun ImageGridScreen(
                     )
                 }
                 else -> {
-                    val target = if (state.isFiltered) null else state.scrollTarget
+                    // 絞り込み中も、見ていた画像が範囲外ならその画像まで戻す (Issue #198)
+                    val target = state.scrollTarget
                     // 列数変更時は、変更前に見えていた画像をアンカーにして再生成する
                     val anchorIndex = if (state.isFiltered) {
                         null
@@ -322,7 +323,13 @@ fun ImageGridScreen(
                             ?.takeIf { it >= 0 }
                     }
                     val initialIndex = if (state.isFiltered) {
-                        0
+                        target?.let {
+                            ScrollPositionResolver.resolve(
+                                images = state.images,
+                                anchorItemId = it.itemId,
+                                fallbackIndex = it.fallbackIndex
+                            )
+                        } ?: state.initialIndex
                     } else {
                         target?.let {
                             ScrollPositionResolver.resolve(
@@ -333,8 +340,8 @@ fun ImageGridScreen(
                         } ?: anchorIndex ?: state.initialIndex
                     }
                     val initialOffset = when {
-                        state.isFiltered -> 0
                         target != null -> 0
+                        state.isFiltered -> state.initialOffset
                         else -> scrollAnchor.offsetPx
                     }
                     // ピンチ中は一時的な列数を使い、離したら保存値へ戻る (Issue #45)
@@ -362,25 +369,29 @@ fun ImageGridScreen(
                             }
                                 .distinctUntilChanged()
                                 .collect { (first, offset) ->
+                                    val last = gridState.layoutInfo.visibleItemsInfo
+                                        .lastOrNull()?.index ?: first
                                     if (!state.isFiltered) {
-                                        val last = gridState.layoutInfo.visibleItemsInfo
-                                            .lastOrNull()?.index ?: first
                                         scrollAnchor.itemId =
                                             state.images.getOrNull(first)?.id
                                         scrollAnchor.offsetPx = offset
-                                        viewModel.onVisibleRangeChanged(first, last, offset)
                                     }
+                                    // 絞り込み中は ViewModel 側がメモリに控える (Issue #198)
+                                    viewModel.onVisibleRangeChanged(first, last, offset)
                                 }
                         }
-                        // 検索・お気に入り絞り込みを変えたら結果の先頭から表示する
+                        // 検索・お気に入り絞り込みを変えたときだけ、結果の先頭から表示する。
+                        // 詳細画面から戻ったときは同じ条件なので、位置を動かさない (Issue #198)
                         LaunchedEffect(state.searchQuery, state.favoritesOnly) {
-                            if (state.isFiltered) gridState.scrollToItem(0)
+                            // 条件が変わったかを必ず確認し、変わったときだけ先頭へ戻す
+                            val changed = viewModel.consumeFilterChange()
+                            if (changed && state.isFiltered) {
+                                gridState.scrollToItem(state.initialIndex)
+                            }
                         }
                         LaunchedEffect(state.scrollTarget) {
-                            if (!state.isFiltered) {
-                                state.scrollTarget?.let {
-                                    viewModel.consumeScrollTarget(it.requestId)
-                                }
+                            state.scrollTarget?.let {
+                                viewModel.consumeScrollTarget(it.requestId)
                             }
                         }
                         DisposableEffect(gridState) {

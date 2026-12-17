@@ -107,6 +107,9 @@ class ImageGridViewModelTest {
         /** 復元テスト用に差し替えられる保存位置 (Issue #147) */
         var savedScroll: FolderScrollPositionEntity? = null
 
+        /** スクロール位置の保存呼び出し回数 (Issue #198) */
+        var savedScrollCalls = 0
+
         /** フォルダ単体の読み直し呼び出しを記録する (Issue #196) */
         var refreshCalls = 0
         var lastRefreshCanDelete: Boolean? = null
@@ -169,7 +172,10 @@ class ImageGridViewModelTest {
             anchorItemId: String?,
             anchorIndex: Int,
             anchorOffsetPx: Int
-        ) = Unit
+        ) {
+            // 絞り込み中に保存されていないことを確かめるため、呼び出しを数える (Issue #198)
+            savedScrollCalls++
+        }
         override suspend fun getFolderListScrollPosition(
             sortMode: FolderSortMode
         ): FolderListScrollPositionEntity? = null
@@ -310,7 +316,7 @@ class ImageGridViewModelTest {
     }
 
     @Test
-    fun `フィルタ中の詳細復帰ではスクロール先を設定しない`() = runTest {
+    fun `絞り込み中でも一覧に無い画像ではスクロール先を設定しない`() = runTest {
         val vm = viewModel()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
@@ -654,5 +660,90 @@ class ImageGridViewModelTest {
             R.string.grid_refresh_partial,
             (vm.refreshNotice.value as UserMessage.Text).resId
         )
+    }
+
+    @Test
+    fun `絞り込み中の位置は通常一覧の保存位置を汚さない`() = runTest {
+        val repo = FakeRepository(images(5))
+        val vm = viewModel(repo = repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.toggleFavoritesOnly()
+        advanceUntilIdle()
+        vm.onVisibleRangeChanged(2, 2, 100)
+        vm.flushScrollPosition()
+        advanceUntilIdle()
+        assertEquals(0, repo.savedScrollCalls)
+
+        // 解除したあとは通常どおり保存する
+        vm.toggleFavoritesOnly()
+        advanceUntilIdle()
+        vm.onVisibleRangeChanged(3, 4, 50)
+        vm.flushScrollPosition()
+        advanceUntilIdle()
+        assertTrue(repo.savedScrollCalls > 0)
+    }
+
+    @Test
+    fun `絞り込み中に詳細から戻ると見えていた位置から表示する`() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // お気に入りを 2 件作って絞り込む (id1, id2 の順)
+        vm.toggleFavorite("id1", currentFavorite = false)
+        vm.toggleFavorite("id2", currentFavorite = false)
+        advanceUntilIdle()
+        vm.toggleFavoritesOnly()
+        advanceUntilIdle()
+        assertEquals(listOf("id1", "id2"), vm.uiState.value.images.map { it.id })
+
+        // 2 件目 (id2) を先頭にして見ていた状態から戻る
+        vm.onVisibleRangeChanged(1, 1, 0)
+        advanceUntilIdle()
+        vm.onReturnedFromViewer("id2", fallbackIndex = 1)
+        advanceUntilIdle()
+
+        // 画面内の画像なので位置は動かさず、記憶した位置から表示する
+        assertNull(vm.uiState.value.scrollTarget)
+        assertEquals(1, vm.uiState.value.initialIndex)
+    }
+
+    @Test
+    fun `絞り込み中でも範囲外の画像から戻るとその画像が先頭になる`() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.toggleFavorite("id1", currentFavorite = false)
+        vm.toggleFavorite("id2", currentFavorite = false)
+        advanceUntilIdle()
+        vm.toggleFavoritesOnly()
+        advanceUntilIdle()
+
+        // 1 件目だけが見えている状態で、2 件目の画像を見て戻る
+        vm.onVisibleRangeChanged(0, 0, 0)
+        advanceUntilIdle()
+        vm.onReturnedFromViewer("id2", fallbackIndex = 1)
+        advanceUntilIdle()
+
+        assertEquals("id2", vm.uiState.value.scrollTarget?.itemId)
+    }
+
+    @Test
+    fun `絞り込み条件を変えたときだけ先頭へ戻す`() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // 詳細から戻ったときと同じ条件では、先頭へ戻さない
+        assertTrue(vm.consumeFilterChange())
+        assertFalse(vm.consumeFilterChange())
+
+        vm.toggleFavoritesOnly()
+        advanceUntilIdle()
+        assertTrue(vm.consumeFilterChange())
+        assertFalse(vm.consumeFilterChange())
     }
 }
