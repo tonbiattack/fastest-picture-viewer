@@ -56,6 +56,13 @@ SD カードが外れている場合は実行されません。</item>
     <string name="folder_favorite_add_short">お気に入りに追加</string>
     <string name="folder_tag_edit">タグを編集</string>
     <string name="folder_exclude_menu">このフォルダを除外</string>
+    <!-- フォルダの削除 (Issue #180) -->
+    <string name="folder_delete_menu">このフォルダを削除</string>
+    <string name="folder_delete_title">フォルダを削除</string>
+    <plurals name="folder_delete_message">
+        <item quantity="other">「%2$s」の %1$d 枚を端末から削除しますか？</item>
+    </plurals>
+    <string name="folder_delete_note">写真のファイルが削除されます。お気に入りとタグも消えます。アプリからは元に戻せません。</string>
     <string name="folder_selection_summary">選択中 %1$d 件 / 検索結果 %2$d 件</string>
     <plurals name="folder_bulk_tag_selected">
         <item quantity="other">選択した %1$d 件にタグ付与</item>

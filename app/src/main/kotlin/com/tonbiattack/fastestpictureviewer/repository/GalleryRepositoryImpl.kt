@@ -734,6 +734,34 @@ class GalleryRepositoryImpl(
         }
     }
 
+    /**
+     * OS の削除確認ダイアログで承認された画像の記録を片付ける (Issue #180)。
+     *
+     * 元ファイルは OS が削除済みなので、ここではファイルに触れない。
+     * 画像の行・お気に入り・「開けなかった」記録だけを消し、フォルダ集計を作り直す。
+     * 途中で失敗しても、次回の同期で実体の無い行として整理できる。
+     */
+    override suspend fun forgetDeletedImages(itemIds: Collection<String>): Int =
+        withContext(Dispatchers.IO) {
+            val targets = itemIds.distinct()
+            if (targets.isEmpty()) return@withContext 0
+
+            var removed = 0
+            targets.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+                removed += imageDao.deleteImagesByIds(chunk)
+                // 存在しない画像を指したままのお気に入り・開けなかった記録を残さない
+                chunk.forEach { itemId -> favoriteDao.remove(itemId) }
+                imageDao.deleteUnreadable(chunk)
+            }
+            if (removed > 0) {
+                // フォルダの件数と代表画像が変わるため作り直す。
+                // 失敗しても一覧表示は続けられるようにする
+                runCatching { rebuildFolderSummaryCache() }
+                onUserDataChanged()
+            }
+            removed
+        }
+
     override fun observeTags(): Flow<List<TagEntity>> = tagDao.observeTags()
     override fun observeTagsWithCount(): Flow<List<TagWithCount>> = tagDao.observeTagsWithCount()
 

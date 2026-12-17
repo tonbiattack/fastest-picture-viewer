@@ -126,6 +126,9 @@ class ImageGridViewModelTest {
                 favoritesFlow.value.filterNot { it.itemId == itemId }
             }
         }
+
+        // 削除された画像の記録を落とす (Issue #180)
+        override suspend fun forgetDeletedImages(itemIds: Collection<String>): Int = itemIds.size
         override suspend fun excludeFolder(volumeName: String, relativePath: String) = Unit
         override suspend fun includeFolder(folderKey: String) = Unit
         override suspend fun setFolderFavorite(

@@ -22,6 +22,11 @@
     <string name="viewer_resolution">Resolution</string>
     <string name="viewer_share_image">Share image</string>
     <string name="viewer_share_no_app">No app found to share with</string>
+    <!-- 画像の削除 (Issue #180) -->
+    <string name="viewer_delete_image">Delete this image</string>
+    <string name="viewer_delete_title">Delete image</string>
+    <string name="viewer_delete_message">Delete \"%1$s\" from this device?</string>
+    <string name="viewer_delete_note">The photo file is deleted. You can\'t undo this from the app.</string>
     <plurals name="viewer_slideshow_interval_seconds">
         <item quantity="one">%1$d sec</item>
         <item quantity="other">%1$d sec</item>

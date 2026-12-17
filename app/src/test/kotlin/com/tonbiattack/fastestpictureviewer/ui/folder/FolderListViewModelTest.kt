@@ -1,5 +1,6 @@
 package com.tonbiattack.fastestpictureviewer.ui.folder
 
+import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
 import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.util.FolderKeys
@@ -140,14 +141,26 @@ class FolderListViewModelTest {
         override fun observeImages(
             folderKey: String,
             sortMode: ImageSortMode
-        ): Flow<List<ImageItem>> =
-            MutableStateFlow(emptyList())
+        ): Flow<List<ImageItem>> = MutableStateFlow(imagesForFolder)
 
         override suspend fun sync(mode: SyncMode, canDelete: Boolean): SyncResult =
             SyncResult(0, 0, 0, emptyList())
 
         override suspend fun setFavorite(itemId: String, favorite: Boolean) {
             // テストでは無視
+        }
+
+        // ---- 削除の検証用 (Issue #180) ----
+
+        /** [observeImages] が返す固定の画像一覧 */
+        var imagesForFolder: List<ImageItem> = emptyList()
+
+        /** 削除対象として報告された ID */
+        val forgottenIds = mutableListOf<String>()
+
+        override suspend fun forgetDeletedImages(itemIds: Collection<String>): Int {
+            forgottenIds += itemIds
+            return itemIds.size
         }
 
         override fun observeFavorites(): Flow<List<FavoriteImageEntity>> =
@@ -1138,5 +1151,179 @@ class FolderListViewModelTest {
 
         // スワイプは今回の表示だけを控えめにする操作で、永続設定は変えない
         assertTrue("設定が書き換わっている", settings.showStaleMediaNotice.value)
+    }
+
+    // ---- フォルダ内の画像の削除 (Issue #180) ----
+
+    /** 削除に対応した OS として組み立てる (実機の API レベルに依存させない) */
+    private fun deletionViewModel(repo: GalleryRepository): FolderListViewModel =
+        FolderListViewModel(
+            repo,
+            FakeViewSettings(),
+            FakeLastViewedStore(),
+            deletionSupported = { true }
+        )
+
+    /** フォルダ内画像の固定リスト */
+    private fun folderImages(count: Int): List<ImageItem> = (0 until count).map { index ->
+        ImageItem(
+            id = "id$index",
+            mediaId = index.toLong(),
+            volumeName = "v",
+            uri = "content://image/$index",
+            displayName = "$index.jpg",
+            sortName = "$index.jpg",
+            relativePath = "Pictures/a/",
+            folderKey = "v:Pictures/a/",
+            folderName = "a",
+            dateModifiedSec = index.toLong(),
+            size = 1L,
+            mimeType = "image/jpeg",
+            width = null,
+            height = null
+        )
+    }
+
+    @Test
+    fun `フォルダ削除を要求すると確認対象になり取り消せる`() = runTest {
+        val vm = deletionViewModel(FakeRepository())
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        assertEquals(folder, vm.folderDeleteTarget.value)
+
+        vm.cancelDeleteFolder()
+        assertNull("取り消しても対象が残っている", vm.folderDeleteTarget.value)
+    }
+
+    @Test
+    fun `削除を確認すると最初のバッチが画面に渡る`() = runTest {
+        val repo = FakeRepository()
+        repo.imagesForFolder = folderImages(3)
+        val vm = deletionViewModel(repo)
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        vm.confirmDeleteFolder()
+        advanceUntilIdle()
+
+        assertEquals(listOf("id0", "id1", "id2"), vm.deleteRequestUris.value)
+
+        vm.onDeleteRequestLaunched()
+        assertNull("起動後に残っている", vm.deleteRequestUris.value)
+    }
+
+    @Test
+    fun `承認されると記憶から消えて結果が伝わる`() = runTest {
+        val repo = FakeRepository()
+        repo.imagesForFolder = folderImages(2)
+        val vm = deletionViewModel(repo)
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        vm.confirmDeleteFolder()
+        advanceUntilIdle()
+        vm.onDeleteRequestLaunched()
+
+        vm.onDeleteResult(true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("id0", "id1"), repo.forgottenIds)
+        val message = vm.lastDeleteMessage.value
+        assertTrue("結果が件数付きの文言になっていない: $message", message is UserMessage.Plural)
+        message as UserMessage.Plural
+        assertEquals(R.plurals.delete_done, message.resId)
+        assertEquals(2, message.count)
+        assertNull(vm.deleteRequestUris.value)
+    }
+
+    @Test
+    fun `承認されなければ何も記憶から消さない`() = runTest {
+        val repo = FakeRepository()
+        repo.imagesForFolder = folderImages(2)
+        val vm = deletionViewModel(repo)
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        vm.confirmDeleteFolder()
+        advanceUntilIdle()
+        vm.onDeleteRequestLaunched()
+
+        vm.onDeleteResult(false)
+        advanceUntilIdle()
+
+        assertTrue("未承認なのに忘れている", repo.forgottenIds.isEmpty())
+        val message = vm.lastDeleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_cancelled, (message as UserMessage.Text).resId)
+    }
+
+    @Test
+    fun `上限を超えるフォルダは分けて承認を求める`() = runTest {
+        val repo = FakeRepository()
+        repo.imagesForFolder = folderImages(ImageDeletion.MAX_URIS_PER_REQUEST + 1)
+        val vm = deletionViewModel(repo)
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        vm.confirmDeleteFolder()
+        advanceUntilIdle()
+
+        assertEquals(
+            ImageDeletion.MAX_URIS_PER_REQUEST,
+            vm.deleteRequestUris.value?.size
+        )
+
+        vm.onDeleteRequestLaunched()
+        vm.onDeleteResult(true)
+        advanceUntilIdle()
+
+        // 残り 1 件のバッチが続けて渡る
+        assertEquals(listOf("id${ImageDeletion.MAX_URIS_PER_REQUEST}"), vm.deleteRequestUris.value)
+
+        vm.onDeleteRequestLaunched()
+        vm.onDeleteResult(true)
+        advanceUntilIdle()
+
+        assertEquals(
+            ImageDeletion.MAX_URIS_PER_REQUEST + 1,
+            repo.forgottenIds.size
+        )
+        val message = vm.lastDeleteMessage.value
+        assertTrue(message is UserMessage.Plural)
+        assertEquals(ImageDeletion.MAX_URIS_PER_REQUEST + 1, (message as UserMessage.Plural).count)
+    }
+
+    @Test
+    fun `画像が無いフォルダは削除を要求しない`() = runTest {
+        val vm = deletionViewModel(FakeRepository())
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+        vm.confirmDeleteFolder()
+        advanceUntilIdle()
+
+        assertNull("空フォルダなのに削除要求が立った", vm.deleteRequestUris.value)
+        val message = vm.lastDeleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_no_target, (message as UserMessage.Text).resId)
+    }
+
+    @Test
+    fun `非対応のOSでは確認を出さず案内する`() = runTest {
+        val vm = FolderListViewModel(
+            FakeRepository(),
+            FakeViewSettings(),
+            FakeLastViewedStore(),
+            deletionSupported = { false }
+        )
+        val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
+
+        vm.requestDeleteFolder(folder)
+
+        assertNull("非対応なのに確認対象が立っている", vm.folderDeleteTarget.value)
+        val message = vm.lastDeleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_unsupported, (message as UserMessage.Text).resId)
     }
 }

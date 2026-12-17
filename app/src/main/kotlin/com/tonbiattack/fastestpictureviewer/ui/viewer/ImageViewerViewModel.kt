@@ -3,6 +3,9 @@ package com.tonbiattack.fastestpictureviewer.ui.viewer
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.data.FavoriteImageEntity
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
 import com.tonbiattack.fastestpictureviewer.ui.grid.ImageGridViewSettings
@@ -53,7 +56,14 @@ class ImageViewerViewModel(
      * グリッドと同じ並び順で読まないと、グリッドで選んだ位置と
      * ビューアが開く画像がずれる。null なら名前順（従来の動作）。
      */
-    private val gridViewSettings: ImageGridViewSettings? = null
+    private val gridViewSettings: ImageGridViewSettings? = null,
+    /**
+     * この OS が削除要求に対応しているか。
+     *
+     * Android 11 未満では確認ダイアログを出せないため、メニューを出さずに案内する。
+     * テストでは実機に依存させないよう差し替えられるようにしておく (Issue #195)。
+     */
+    private val deletionSupported: () -> Boolean = { ImageDeletion.isSupported() }
 ) : ViewModel() {
 
     private val rawFolderKey: String = savedStateHandle.get<String>(KEY_FOLDER).orEmpty()
@@ -289,6 +299,91 @@ class ImageViewerViewModel(
                 }
             }
         }
+    }
+
+    // ---- 画像の削除 (Issue #195) ----
+
+    /** 削除の確認ダイアログに出す画像 ID。null ならダイアログを出さない */
+    private val _deleteTarget = MutableStateFlow<String?>(null)
+    val deleteTarget: StateFlow<String?> = _deleteTarget.asStateFlow()
+
+    /** 削除の結果メッセージ (表示したら [clearDeleteMessage] で消す) */
+    private val _deleteMessage = MutableStateFlow<UserMessage?>(null)
+    val deleteMessage: StateFlow<UserMessage?> = _deleteMessage.asStateFlow()
+
+    /**
+     * 承認待ちの画像 ID。
+     * OS の確認ダイアログから戻ってきたとき、結果と対象を突き合わせるために保持する。
+     */
+    private var pendingDeleteIds: List<String> = emptyList()
+
+    /** 削除の確認ダイアログを開く。非対応の OS では案内だけ出す */
+    fun requestDelete(itemId: String) {
+        if (itemId.isEmpty()) return
+        if (!deletionSupported()) {
+            _deleteMessage.value = UserMessage.Text(R.string.delete_unsupported)
+            return
+        }
+        _deleteTarget.value = itemId
+    }
+
+    /** 確認ダイアログを閉じる */
+    fun cancelDelete() {
+        _deleteTarget.value = null
+    }
+
+    /**
+     * 確認ダイアログで「削除」が押されたときに、OS へ渡す削除対象を確定する。
+     *
+     * @return 削除対象の content URI (画像 ID)。対象が無ければ null
+     */
+    fun beginDelete(): List<String>? {
+        val itemId = _deleteTarget.value
+        _deleteTarget.value = null
+        if (itemId == null) return null
+        if (uiState.value.images.none { it.id == itemId }) {
+            _deleteMessage.value = UserMessage.Text(R.string.delete_target_gone)
+            return null
+        }
+        pendingDeleteIds = listOf(itemId)
+        return pendingDeleteIds
+    }
+
+    /** 削除要求 (IntentSender) を作れなかったときに呼ぶ */
+    fun onDeleteRequestFailed() {
+        pendingDeleteIds = emptyList()
+        _deleteMessage.value = UserMessage.Text(R.string.delete_failed)
+    }
+
+    /**
+     * OS の確認ダイアログの結果を受け取る。
+     * 承認されたときだけ、このアプリの記録からも画像を取り除く。
+     */
+    fun onDeleteResult(approved: Boolean) {
+        val targets = pendingDeleteIds
+        pendingDeleteIds = emptyList()
+        if (targets.isEmpty()) return
+        if (!approved) {
+            _deleteMessage.value = UserMessage.Text(R.string.delete_cancelled)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val removed = repository.forgetDeletedImages(targets)
+                _deleteMessage.value = if (removed > 0) {
+                    UserMessage.Plural(R.plurals.delete_done, removed)
+                } else {
+                    UserMessage.Text(R.string.delete_target_gone)
+                }
+            } catch (t: Exception) {
+                _deleteMessage.value = UserMessage.Text(R.string.delete_failed)
+            }
+        }
+    }
+
+    /** 表示済みの削除メッセージを消す */
+    fun clearDeleteMessage() {
+        _deleteMessage.value = null
     }
 
     companion object {
