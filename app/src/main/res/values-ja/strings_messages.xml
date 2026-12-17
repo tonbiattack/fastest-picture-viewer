@@ -11,17 +11,17 @@
     <string name="deletion_skipped_volume">ストレージを読み取れないため、削除の反映を見送りました。</string>
     <string name="deletion_skipped_too_large">削除される件数が多いため、確認のうえ反映を見送りました。</string>
 
-    <!-- 写真の削除 (Issue #180) -->
-    <string name="delete_unsupported">アプリからの削除は Android 11 以降で使えます。端末のギャラリーアプリで削除してください。</string>
-    <string name="delete_cancelled">削除を中止しました。</string>
-    <string name="delete_failed">削除できませんでした。写真は端末に残っています。</string>
-    <string name="delete_no_target">削除する対象がありません。</string>
-    <string name="delete_target_gone">画像はすでにありません。</string>
-    <plurals name="delete_done">
-        <item quantity="other">%1$d 枚を削除しました。</item>
+    <!-- 写真のゴミ箱移動 (Issue #202) -->
+    <string name="trash_unsupported">アプリからゴミ箱へ移動するには Android 11 以降が必要です。端末のギャラリーアプリで移動してください。</string>
+    <string name="trash_cancelled">ゴミ箱への移動を中止しました。</string>
+    <string name="trash_failed">ゴミ箱へ移動できませんでした。写真は端末に残っています。</string>
+    <string name="trash_no_target">移動する対象がありません。</string>
+    <string name="trash_target_gone">画像はすでにありません。</string>
+    <plurals name="trash_done">
+        <item quantity="other">%1$d 枚をゴミ箱へ移動しました。</item>
     </plurals>
-    <plurals name="delete_partial_cancelled">
-        <item quantity="other">%1$d 枚を削除しました。残りは中止しました。</item>
+    <plurals name="trash_partial_cancelled">
+        <item quantity="other">%1$d 枚をゴミ箱へ移動しました。残りは中止しました。</item>
     </plurals>
 
     <!-- 実体の無い行の整理 -->

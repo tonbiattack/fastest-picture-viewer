@@ -1,6 +1,6 @@
 package com.tonbiattack.fastestpictureviewer.ui.folder
 
-import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
+import com.tonbiattack.fastestpictureviewer.core.media.ImageTrash
 import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.util.FolderKeys
@@ -1168,7 +1168,7 @@ class FolderListViewModelTest {
             repo,
             FakeViewSettings(),
             FakeLastViewedStore(),
-            deletionSupported = { true }
+            trashSupported = { true }
         )
 
     /** フォルダ内画像の固定リスト */
@@ -1196,11 +1196,11 @@ class FolderListViewModelTest {
         val vm = deletionViewModel(FakeRepository())
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        assertEquals(folder, vm.folderDeleteTarget.value)
+        vm.requestTrashFolder(folder)
+        assertEquals(folder, vm.folderTrashTarget.value)
 
-        vm.cancelDeleteFolder()
-        assertNull("取り消しても対象が残っている", vm.folderDeleteTarget.value)
+        vm.cancelTrashFolder()
+        assertNull("取り消しても対象が残っている", vm.folderTrashTarget.value)
     }
 
     @Test
@@ -1210,14 +1210,14 @@ class FolderListViewModelTest {
         val vm = deletionViewModel(repo)
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        vm.confirmDeleteFolder()
+        vm.requestTrashFolder(folder)
+        vm.confirmTrashFolder()
         advanceUntilIdle()
 
-        assertEquals(listOf("id0", "id1", "id2"), vm.deleteRequestUris.value)
+        assertEquals(listOf("id0", "id1", "id2"), vm.trashRequestUris.value)
 
-        vm.onDeleteRequestLaunched()
-        assertNull("起動後に残っている", vm.deleteRequestUris.value)
+        vm.onTrashRequestLaunched()
+        assertNull("起動後に残っている", vm.trashRequestUris.value)
     }
 
     @Test
@@ -1227,21 +1227,21 @@ class FolderListViewModelTest {
         val vm = deletionViewModel(repo)
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        vm.confirmDeleteFolder()
+        vm.requestTrashFolder(folder)
+        vm.confirmTrashFolder()
         advanceUntilIdle()
-        vm.onDeleteRequestLaunched()
+        vm.onTrashRequestLaunched()
 
-        vm.onDeleteResult(true)
+        vm.onTrashResult(true)
         advanceUntilIdle()
 
         assertEquals(listOf("id0", "id1"), repo.forgottenIds)
-        val message = vm.lastDeleteMessage.value
+        val message = vm.lastTrashMessage.value
         assertTrue("結果が件数付きの文言になっていない: $message", message is UserMessage.Plural)
         message as UserMessage.Plural
-        assertEquals(R.plurals.delete_done, message.resId)
+        assertEquals(R.plurals.trash_done, message.resId)
         assertEquals(2, message.count)
-        assertNull(vm.deleteRequestUris.value)
+        assertNull(vm.trashRequestUris.value)
     }
 
     @Test
@@ -1251,54 +1251,54 @@ class FolderListViewModelTest {
         val vm = deletionViewModel(repo)
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        vm.confirmDeleteFolder()
+        vm.requestTrashFolder(folder)
+        vm.confirmTrashFolder()
         advanceUntilIdle()
-        vm.onDeleteRequestLaunched()
+        vm.onTrashRequestLaunched()
 
-        vm.onDeleteResult(false)
+        vm.onTrashResult(false)
         advanceUntilIdle()
 
         assertTrue("未承認なのに忘れている", repo.forgottenIds.isEmpty())
-        val message = vm.lastDeleteMessage.value
+        val message = vm.lastTrashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_cancelled, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_cancelled, (message as UserMessage.Text).resId)
     }
 
     @Test
     fun `上限を超えるフォルダは分けて承認を求める`() = runTest {
         val repo = FakeRepository()
-        repo.imagesForFolder = folderImages(ImageDeletion.MAX_URIS_PER_REQUEST + 1)
+        repo.imagesForFolder = folderImages(ImageTrash.MAX_URIS_PER_REQUEST + 1)
         val vm = deletionViewModel(repo)
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        vm.confirmDeleteFolder()
+        vm.requestTrashFolder(folder)
+        vm.confirmTrashFolder()
         advanceUntilIdle()
 
         assertEquals(
-            ImageDeletion.MAX_URIS_PER_REQUEST,
-            vm.deleteRequestUris.value?.size
+            ImageTrash.MAX_URIS_PER_REQUEST,
+            vm.trashRequestUris.value?.size
         )
 
-        vm.onDeleteRequestLaunched()
-        vm.onDeleteResult(true)
+        vm.onTrashRequestLaunched()
+        vm.onTrashResult(true)
         advanceUntilIdle()
 
         // 残り 1 件のバッチが続けて渡る
-        assertEquals(listOf("id${ImageDeletion.MAX_URIS_PER_REQUEST}"), vm.deleteRequestUris.value)
+        assertEquals(listOf("id${ImageTrash.MAX_URIS_PER_REQUEST}"), vm.trashRequestUris.value)
 
-        vm.onDeleteRequestLaunched()
-        vm.onDeleteResult(true)
+        vm.onTrashRequestLaunched()
+        vm.onTrashResult(true)
         advanceUntilIdle()
 
         assertEquals(
-            ImageDeletion.MAX_URIS_PER_REQUEST + 1,
+            ImageTrash.MAX_URIS_PER_REQUEST + 1,
             repo.forgottenIds.size
         )
-        val message = vm.lastDeleteMessage.value
+        val message = vm.lastTrashMessage.value
         assertTrue(message is UserMessage.Plural)
-        assertEquals(ImageDeletion.MAX_URIS_PER_REQUEST + 1, (message as UserMessage.Plural).count)
+        assertEquals(ImageTrash.MAX_URIS_PER_REQUEST + 1, (message as UserMessage.Plural).count)
     }
 
     @Test
@@ -1306,14 +1306,14 @@ class FolderListViewModelTest {
         val vm = deletionViewModel(FakeRepository())
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
-        vm.confirmDeleteFolder()
+        vm.requestTrashFolder(folder)
+        vm.confirmTrashFolder()
         advanceUntilIdle()
 
-        assertNull("空フォルダなのに削除要求が立った", vm.deleteRequestUris.value)
-        val message = vm.lastDeleteMessage.value
+        assertNull("空フォルダなのに削除要求が立った", vm.trashRequestUris.value)
+        val message = vm.lastTrashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_no_target, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_no_target, (message as UserMessage.Text).resId)
     }
 
     @Test
@@ -1322,15 +1322,15 @@ class FolderListViewModelTest {
             FakeRepository(),
             FakeViewSettings(),
             FakeLastViewedStore(),
-            deletionSupported = { false }
+            trashSupported = { false }
         )
         val folder = folderUi(FolderKeys.create("v", "Pictures/a/"), "a")
 
-        vm.requestDeleteFolder(folder)
+        vm.requestTrashFolder(folder)
 
-        assertNull("非対応なのに確認対象が立っている", vm.folderDeleteTarget.value)
-        val message = vm.lastDeleteMessage.value
+        assertNull("非対応なのに確認対象が立っている", vm.folderTrashTarget.value)
+        val message = vm.lastTrashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_unsupported, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_unsupported, (message as UserMessage.Text).resId)
     }
 }

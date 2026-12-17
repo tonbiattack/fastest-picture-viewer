@@ -25,6 +25,8 @@
 
     <string name="common_delete">Delete</string>
 
+    <string name="common_move_to_trash">Move to trash</string>
+
     <string name="common_back">Back</string>
 
     <string name="common_done">Done</string>

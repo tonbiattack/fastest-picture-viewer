@@ -661,7 +661,7 @@ class ImageViewerViewModelTest {
         val handle = SavedStateHandle(
             mapOf("folderKey" to "v:Pictures/", "startIndex" to startIndex)
         )
-        return ImageViewerViewModel(repo, handle, deletionSupported = { true })
+        return ImageViewerViewModel(repo, handle, trashSupported = { true })
     }
 
     @Test
@@ -670,11 +670,11 @@ class ImageViewerViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.requestDelete("id1")
-        assertEquals("id1", vm.deleteTarget.value)
+        vm.requestTrash("id1")
+        assertEquals("id1", vm.trashTarget.value)
 
-        vm.cancelDelete()
-        assertNull("取り消しても対象が残っている", vm.deleteTarget.value)
+        vm.cancelTrash()
+        assertNull("取り消しても対象が残っている", vm.trashTarget.value)
     }
 
     @Test
@@ -683,22 +683,22 @@ class ImageViewerViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.requestDelete("id1")
+        vm.requestTrash("id1")
         // 確認ダイアログで「削除」を押した時点で、OS へ渡す対象が確定する
-        assertEquals(listOf("id1"), vm.beginDelete())
+        assertEquals(listOf("id1"), vm.beginTrash())
 
-        vm.onDeleteResult(true)
+        vm.onTrashResult(true)
         advanceUntilIdle()
 
         assertEquals(listOf("id0", "id2"), vm.uiState.value.images.map { it.id })
-        val message = vm.deleteMessage.value
+        val message = vm.trashMessage.value
         assertTrue("結果が件数付きの文言になっていない: $message", message is UserMessage.Plural)
         message as UserMessage.Plural
-        assertEquals(R.plurals.delete_done, message.resId)
+        assertEquals(R.plurals.trash_done, message.resId)
         assertEquals(1, message.count)
 
-        vm.clearDeleteMessage()
-        assertNull(vm.deleteMessage.value)
+        vm.clearTrashMessage()
+        assertNull(vm.trashMessage.value)
     }
 
     @Test
@@ -707,15 +707,15 @@ class ImageViewerViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.requestDelete("id1")
-        vm.beginDelete()
-        vm.onDeleteResult(false)
+        vm.requestTrash("id1")
+        vm.beginTrash()
+        vm.onTrashResult(false)
         advanceUntilIdle()
 
         assertEquals(3, vm.uiState.value.images.size)
-        val message = vm.deleteMessage.value
+        val message = vm.trashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_cancelled, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_cancelled, (message as UserMessage.Text).resId)
     }
 
     @Test
@@ -725,11 +725,11 @@ class ImageViewerViewModelTest {
         advanceUntilIdle()
 
         // 確認ダイアログを出した後に、別の操作で一覧から消えた状況
-        vm.requestDelete("unknown")
-        assertNull(vm.beginDelete())
-        val message = vm.deleteMessage.value
+        vm.requestTrash("unknown")
+        assertNull(vm.beginTrash())
+        val message = vm.trashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_target_gone, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_target_gone, (message as UserMessage.Text).resId)
     }
 
     @Test
@@ -740,17 +740,17 @@ class ImageViewerViewModelTest {
         val vm = ImageViewerViewModel(
             FakeRepository(images(1)),
             handle,
-            deletionSupported = { false }
+            trashSupported = { false }
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        vm.requestDelete("id0")
+        vm.requestTrash("id0")
 
-        assertNull("非対応なのに確認対象が立っている", vm.deleteTarget.value)
-        val message = vm.deleteMessage.value
+        assertNull("非対応なのに確認対象が立っている", vm.trashTarget.value)
+        val message = vm.trashMessage.value
         assertTrue(message is UserMessage.Text)
-        assertEquals(R.string.delete_unsupported, (message as UserMessage.Text).resId)
+        assertEquals(R.string.trash_unsupported, (message as UserMessage.Text).resId)
     }
 
     /** 並び順に応じて返す順序を変える Fake。Issue #137 の確認用 */
