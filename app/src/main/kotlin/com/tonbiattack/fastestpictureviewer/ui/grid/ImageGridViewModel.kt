@@ -86,7 +86,12 @@ data class ImageGridUiState(
     /** ファイル名検索中か */
     val isSearching: Boolean get() = searchQuery.isNotBlank()
 
-    /** 検索・お気に入りフィルタ中か (この間のスクロール位置は保存しない) */
+    /**
+     * 検索・お気に入りフィルタ中か。
+     *
+     * この間のスクロール位置は DB へ保存しない (通常一覧の保存位置を汚さないため)。
+     * ただし画面内の位置はメモリに控え、詳細から戻ったときに使う (Issue #198)
+     */
     val isFiltered: Boolean get() = isSearching || favoritesOnly
 }
 
@@ -104,6 +109,32 @@ private data class GridFilter(
     val favoritesOnly: Boolean
 )
 
+/**
+ * 絞り込み中に見ていた位置 (Issue #198)。
+ *
+ * 検索・お気に入りのみ表示の間は、通常一覧の保存位置を汚さないよう DB へは書かない。
+ * 詳細画面から戻ったときや列数変更で同じ位置へ戻すために、メモリ上だけに控える。
+ */
+private data class FilteredScroll(
+    /** この位置を記録したときの絞り込み条件 */
+    val signature: String,
+    /** 画面先頭にあった画像 ID */
+    val anchorItemId: String?,
+    /** 先頭インデックス */
+    val firstIndex: Int,
+    /** 末尾インデックス */
+    val lastIndex: Int,
+    /** 先頭アイテムのピクセルオフセット */
+    val offsetPx: Int
+)
+
+/** 絞り込み条件と、その条件で最後に見ていた位置 */
+private data class FilterContext(
+    val overrides: Map<String, Boolean>,
+    val filter: GridFilter,
+    val filteredScroll: FilteredScroll?
+)
+
 /** UI 合成用のコンテキスト */
 private data class GridUiContext(
     val favoriteOverrides: Map<String, Boolean>,
@@ -111,9 +142,17 @@ private data class GridUiContext(
     val columns: ColumnSettings,
     val scrollTarget: ImageGridScrollTarget?,
     val returnRequestId: Long,
-    val filter: GridFilter
+    val filter: GridFilter,
+    val filteredScroll: FilteredScroll?
 ) {
     val isFiltered: Boolean get() = filter.query.isNotBlank() || filter.favoritesOnly
+
+    /** 今の絞り込み条件を表す署名 */
+    val filterSignature: String get() = "${filter.query}|${filter.favoritesOnly}"
+
+    /** 今の条件で記録した位置。条件が変わっていれば null */
+    val currentFilteredScroll: FilteredScroll?
+        get() = filteredScroll?.takeIf { it.signature == filterSignature }
 }
 
 /** 向き別の列数設定 (Issue #44) */
@@ -132,6 +171,7 @@ private data class ColumnSettings(
  * - 列数 (1〜8) をフォルダ一覧とは独立して永続化する (Issue #34 / Issue #163)
  * - 詳細画面で最後に見ていた画像 ID を受け取り、戻り先の位置を解決する (Issue #35)
  * - お気に入りフィルタ・ファイル名検索を読み込み済みリストに対して行う (Issue #39)
+ * - 絞り込み中も表示位置をメモリに控え、詳細から戻ったときに保つ (Issue #198)
  */
 class ImageGridViewModel(
     private val repository: GalleryRepository,
@@ -161,8 +201,23 @@ class ImageGridViewModel(
         GridFilter(query = query, favoritesOnly = favorites)
     }
 
-    private val filterContext = combine(favoriteOverrides, filterFlow) { overrides, filter ->
-        overrides to filter
+    /** 絞り込み中の位置。詳細から戻ったときや列数変更で使う (Issue #198) */
+    private val filteredScroll = MutableStateFlow<FilteredScroll?>(null)
+
+    /**
+     * 直近に反映した絞り込み条件の署名 (Issue #198)。
+     *
+     * 詳細画面から戻ったときも同じ値で再構成されるため、これが変わったときだけ
+     * 「絞り込みを変えた」と判断して先頭へ戻す。
+     */
+    private var appliedFilterSignature = ""
+
+    private val filterContext = combine(
+        favoriteOverrides,
+        filterFlow,
+        filteredScroll
+    ) { overrides, filter, filtered ->
+        FilterContext(overrides = overrides, filter = filter, filteredScroll = filtered)
     }
 
     private val scrollRestore = MutableStateFlow(
@@ -190,15 +245,15 @@ class ImageGridViewModel(
         scrollTarget,
         returnRequest,
         filterContext
-    ) { restore, columns, target, returnId, filterPair ->
-        val (overrides, filter) = filterPair
+    ) { restore, columns, target, returnId, filterContext ->
         GridUiContext(
-            favoriteOverrides = overrides,
+            favoriteOverrides = filterContext.overrides,
             restore = restore,
             columns = columns,
             scrollTarget = target,
             returnRequestId = returnId,
-            filter = filter
+            filter = filterContext.filter,
+            filteredScroll = filterContext.filteredScroll
         )
     }
 
@@ -324,8 +379,16 @@ class ImageGridViewModel(
             hasFolderSortOverride = !folderKey.isNullOrEmpty() &&
                 viewSettings.folderSortOverrides.value.containsKey(folderKey),
             restoreScrollPosition = restoreScroll,
+            // 絞り込み中も、その条件で最後に見ていた位置へ戻す (Issue #198)。
+            // 詳細から戻った再構成や列数変更では、ここで決めた位置が使われる
             initialIndex = if (context.isFiltered) {
-                0
+                context.currentFilteredScroll?.let { filtered ->
+                    ScrollPositionResolver.resolve(
+                        images = visibleImages,
+                        anchorItemId = filtered.anchorItemId,
+                        fallbackIndex = filtered.firstIndex
+                    )
+                } ?: 0
             } else {
                 ScrollPositionResolver.resolve(
                     images = images,
@@ -333,7 +396,11 @@ class ImageGridViewModel(
                     fallbackIndex = context.restore.fallbackIndex
                 )
             },
-            initialOffset = if (context.isFiltered) 0 else context.restore.offsetPx,
+            initialOffset = if (context.isFiltered) {
+                context.currentFilteredScroll?.offsetPx ?: 0
+            } else {
+                context.restore.offsetPx
+            },
             isScrollRestored = context.restore.loaded,
             columnCount = context.columns.current,
             portraitColumnCount = context.columns.portrait,
@@ -407,11 +474,38 @@ class ImageGridViewModel(
      * 表示中の範囲を受け取る。詳細から戻った画像が既に画面内なら位置を動かさないために使う。
      */
     fun onVisibleRangeChanged(firstIndex: Int, lastIndex: Int, offsetPx: Int) {
-        // フィルタ中の位置は通常一覧の保存位置を上書きしない
-        if (uiState.value.isFiltered) return
         visibleFirstIndex = firstIndex
         visibleLastIndex = lastIndex
+        val state = uiState.value
+        if (state.isFiltered) {
+            // 絞り込み中も位置を控えておく (Issue #198)。
+            // 通常一覧の保存位置を上書きしないよう、DB へは書かない
+            filteredScroll.value = FilteredScroll(
+                signature = currentFilterSignature(),
+                anchorItemId = state.images.getOrNull(firstIndex)?.id,
+                firstIndex = firstIndex,
+                lastIndex = lastIndex,
+                offsetPx = offsetPx
+            )
+            return
+        }
         onScrollPositionChanged(firstIndex, offsetPx)
+    }
+
+    /** 今の絞り込み条件の署名 */
+    private fun currentFilterSignature(): String = "${searchQuery.value}|${favoritesOnly.value}"
+
+    /**
+     * 絞り込み条件が実際に変わったかを返す (Issue #198)。
+     *
+     * 詳細画面から戻ったときも一覧は作り直されるが、条件が同じなら先頭へ戻さない。
+     * 条件が変わったときだけ true を返す。
+     */
+    fun consumeFilterChange(): Boolean {
+        val signature = currentFilterSignature()
+        if (signature == appliedFilterSignature) return false
+        appliedFilterSignature = signature
+        return true
     }
 
     /**
@@ -496,7 +590,10 @@ class ImageGridViewModel(
      */
     fun onReturnedFromViewer(itemId: String?, fallbackIndex: Int) {
         val state = uiState.value
-        if (state.isFiltered) return
+        if (state.isFiltered) {
+            onReturnedFromFilteredViewer(state, itemId, fallbackIndex)
+            return
+        }
         val images = state.allImages
         if (images.isNotEmpty()) {
             val targetIndex = ScrollPositionResolver.resolve(
@@ -507,6 +604,35 @@ class ImageGridViewModel(
             // 最後に見ていた画像がすでに画面内なら、元のグリッド位置を維持する
             if (targetIndex in visibleFirstIndex..visibleLastIndex) return
         }
+
+        val next = returnRequest.value + 1
+        returnRequest.value = next
+        scrollTarget.value = ImageGridScrollTarget(
+            itemId = itemId,
+            fallbackIndex = fallbackIndex.coerceAtLeast(0),
+            requestId = next
+        )
+    }
+
+    /**
+     * 絞り込み中に画像を見て戻ってきたときの位置決め (Issue #198)。
+     *
+     * 見ていた画像が今の表示範囲内なら、元のスクロール位置をそのまま使う。
+     * 範囲外まで移動していた場合だけ、その画像が先頭に来るよう位置を決め直す。
+     */
+    private fun onReturnedFromFilteredViewer(
+        state: ImageGridUiState,
+        itemId: String?,
+        fallbackIndex: Int
+    ) {
+        val images = state.images
+        if (images.isEmpty()) return
+        // 一覧に無い画像 (解除されたお気に入りなど) では位置を動かさない
+        val index = itemId?.let { id -> images.indexOfFirst { it.id == id } } ?: return
+        if (index < 0) return
+        val visible = filteredScroll.value
+            ?.takeIf { it.signature == currentFilterSignature() }
+        if (visible != null && index in visible.firstIndex..visible.lastIndex) return
 
         val next = returnRequest.value + 1
         returnRequest.value = next
