@@ -58,6 +58,20 @@ interface GalleryRepository {
      */
     suspend fun sync(mode: SyncMode, canDelete: Boolean): SyncResult
 
+    /**
+     * 1 つのフォルダだけを MediaStore から読み直す (Issue #196)。
+     *
+     * フォルダを開いたまま画面を引っ張ったときに呼ぶ。ボリューム全体を走査しないため、
+     * 大量の画像がある端末でも 1 フォルダ分の時間で終わる。
+     *
+     * 新規・更新された画像は常に取り込む。見つからなくなった画像は、完全アクセスで
+     * クエリに成功したときだけ一覧から外す ([FolderRefreshPolicy])。部分アクセスでは
+     * 返らない写真が「消えた」とは限らないため外さない。
+     *
+     * @param canDelete 完全アクセスか (部分アクセスでは false を渡す)
+     */
+    suspend fun refreshFolder(folderKey: String, canDelete: Boolean): FolderRefreshResult
+
     /** お気に入りを登録/解除する (ファイル本体は変更しない) */
     suspend fun setFavorite(itemId: String, favorite: Boolean)
 
@@ -245,6 +259,32 @@ interface GalleryRepository {
         /** [verifyFolderReadability] の既定上限件数 */
         const val DEFAULT_VERIFY_LIMIT = 400
     }
+}
+
+/** フォルダ単体の読み直し結果 (Issue #196) */
+data class FolderRefreshResult(
+    /** 新しく見つかった画像の件数 */
+    val addedCount: Int = 0,
+    /** 内容が変わった画像の件数 */
+    val updatedCount: Int = 0,
+    /** 一覧から外した画像の件数 */
+    val removedCount: Int = 0,
+    /** 読み直し自体に失敗した理由。null なら成功 */
+    val failure: FolderRefreshFailure? = null,
+    /** 見つからなくなった行を外さなかった理由。null なら外した (または対象なし) */
+    val skippedRemoval: FolderRefreshPolicy.Reason? = null
+) {
+    /** 一覧に反映する変更があったか */
+    val hasChanges: Boolean get() = addedCount > 0 || updatedCount > 0 || removedCount > 0
+}
+
+/** フォルダ単体の読み直しに失敗した理由 (Issue #196) */
+enum class FolderRefreshFailure {
+    /** ボリュームが読めない。SD カード未挿入・権限なしなど */
+    VOLUME_UNAVAILABLE,
+
+    /** MediaStore のクエリを実行できなかった */
+    QUERY_FAILED
 }
 
 /** 実体を開けなかったフォルダ 1 件分 (Issue #80) */

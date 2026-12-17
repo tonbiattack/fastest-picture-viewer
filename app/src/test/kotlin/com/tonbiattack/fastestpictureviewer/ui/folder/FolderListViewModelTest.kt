@@ -22,6 +22,7 @@ import com.tonbiattack.fastestpictureviewer.data.RecentFolderEntity
 import com.tonbiattack.fastestpictureviewer.data.RepresentativeImageRow
 import com.tonbiattack.fastestpictureviewer.data.TagEntity
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshResult
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.SyncMode
 import com.tonbiattack.fastestpictureviewer.repository.SyncResult
@@ -162,6 +163,12 @@ class FolderListViewModelTest {
             forgottenIds += itemIds
             return itemIds.size
         }
+
+        // フォルダ一覧のテストでは単体読み直しは使わない (Issue #196)
+        override suspend fun refreshFolder(
+            folderKey: String,
+            canDelete: Boolean
+        ): FolderRefreshResult = FolderRefreshResult()
 
         override fun observeFavorites(): Flow<List<FavoriteImageEntity>> =
             MutableStateFlow(emptyList())

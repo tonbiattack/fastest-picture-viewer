@@ -89,6 +89,57 @@ open class MediaStoreScanner(private val context: Context) {
         onBatch: suspend (List<ImageItem>) -> Unit
     ) {        require(batchSize > 0) { "batchSize must be positive" }
 
+        val selection: String?
+        val selectionArgs: Array<String>?
+        if (modifiedAfterSec != null) {
+            selection = "${MediaStore.MediaColumns.DATE_MODIFIED} >= ?"
+            selectionArgs = arrayOf(modifiedAfterSec.toString())
+        } else {
+            selection = null
+            selectionArgs = null
+        }
+
+        queryBatched(volumeName, selection, selectionArgs, batchSize, onBatch)
+    }
+
+    /**
+     * 指定フォルダ (RELATIVE_PATH) の画像だけを [batchSize] 件ずつ [onBatch] に渡す (Issue #196)。
+     *
+     * フォルダを開いたまま引っ張って読み直す用途で使う。ボリューム全体を走査しないため、
+     * 大量の画像がある端末でも 1 フォルダ分の時間で終わる。
+     *
+     * @param relativePath 末尾スラッシュ付きの相対パス ([FolderKeys.normalizeRelativePath] で正規化)
+     * @return クエリを実行できたら true。カーソルが取れなかった場合は false を返す。
+     *   0 件と区別が付かないため、呼び出し側は false のとき削除判定に使わないこと。
+     */
+    open suspend fun scanFolderBatched(
+        volumeName: String,
+        relativePath: String,
+        batchSize: Int = DEFAULT_BATCH_SIZE,
+        onBatch: suspend (List<ImageItem>) -> Unit
+    ): Boolean {
+        require(batchSize > 0) { "batchSize must be positive" }
+        return queryBatched(
+            volumeName = volumeName,
+            selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+            selectionArgs = arrayOf(relativePath),
+            batchSize = batchSize,
+            onBatch = onBatch
+        )
+    }
+
+    /**
+     * 1 つのカーソルを開き、[batchSize] 件ずつ [onBatch] に渡す共通処理。
+     *
+     * @return カーソルを開けたら true。開けなかった (null) 場合は false
+     */
+    private suspend fun queryBatched(
+        volumeName: String,
+        selection: String?,
+        selectionArgs: Array<String>?,
+        batchSize: Int,
+        onBatch: suspend (List<ImageItem>) -> Unit
+    ): Boolean {
         val collection = MediaStore.Images.Media.getContentUri(volumeName)
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
@@ -101,31 +152,29 @@ open class MediaStoreScanner(private val context: Context) {
             MediaStore.MediaColumns.HEIGHT,
         )
 
-        val selection: String?
-        val selectionArgs: Array<String>?
-        if (modifiedAfterSec != null) {
-            selection = "${MediaStore.MediaColumns.DATE_MODIFIED} >= ?"
-            selectionArgs = arrayOf(modifiedAfterSec.toString())
-        } else {
-            selection = null
-            selectionArgs = null
-        }
+        val cursor = context.contentResolver.query(
+            collection,
+            projection,
+            selection,
+            selectionArgs,
+            null
+        ) ?: return false
 
-        context.contentResolver.query(collection, projection, selection, selectionArgs, null)
-            ?.use { cursor ->
-                val columns = Columns(cursor)
-                val batch = ArrayList<ImageItem>(batchSize)
-                while (cursor.moveToNext()) {
-                    batch += columns.read(cursor, collection, volumeName)
-                    if (batch.size >= batchSize) {
-                        onBatch(batch.toList())
-                        batch.clear()
-                    }
-                }
-                if (batch.isNotEmpty()) {
-                    onBatch(batch)
+        cursor.use { open ->
+            val columns = Columns(open)
+            val batch = ArrayList<ImageItem>(batchSize)
+            while (open.moveToNext()) {
+                batch += columns.read(open, collection, volumeName)
+                if (batch.size >= batchSize) {
+                    onBatch(batch.toList())
+                    batch.clear()
                 }
             }
+            if (batch.isNotEmpty()) {
+                onBatch(batch)
+            }
+        }
+        return true
     }
 
     /** カーソルの列インデックスを一度だけ解決する */

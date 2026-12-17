@@ -90,4 +90,11 @@ SD カードが外れている場合は実行されません。</item>
 
     <string name="folder_initial_scan">初回スキャンをしています…</string>
 
+    <!-- フォルダ単体の読み直し (Issue #196) -->
+    <string name="grid_refresh_unavailable">ストレージを読み込めませんでした。SD カードの接続を確認してください。</string>
+    <string name="grid_refresh_failed">読み込み直せませんでした。</string>
+    <string name="grid_refresh_partial">読み込み直しました。見つからなかった画像は一覧に残しています。</string>
+    <string name="grid_refresh_no_changes">変更はありませんでした。</string>
+    <string name="grid_refresh_done">読み込み直しました（追加 %1$d 件・更新 %2$d 件・削除 %3$d 件）。</string>
+
 </resources>

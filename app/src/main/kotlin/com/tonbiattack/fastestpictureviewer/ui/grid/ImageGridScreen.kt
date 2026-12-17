@@ -39,9 +39,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +76,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.image.toImageRequest
+import com.tonbiattack.fastestpictureviewer.core.permission.MediaAccessLevel
+import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
 import com.tonbiattack.fastestpictureviewer.ui.components.ActiveFavoritesFilterBar
@@ -95,11 +100,15 @@ import androidx.compose.ui.res.pluralStringResource
 @Composable
 fun ImageGridScreen(
     viewModel: ImageGridViewModel,
+    accessLevel: MediaAccessLevel,
     onBack: () -> Unit,
     onOpenViewer: (folderKey: String, index: Int, itemId: String, favoritesOnly: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val refreshNotice by viewModel.refreshNotice.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val containerSize = LocalWindowInfo.current.containerSize
     val configuration = LocalConfiguration.current
@@ -125,6 +134,13 @@ fun ImageGridScreen(
         withFrameNanos { }
         StartupTrace.mark("grid_first_frame")
         StartupTrace.span("grid_open", "grid_first_frame")
+    }
+
+    // 読み直しの結果はスナックバーで一度だけ伝える (Issue #196)
+    LaunchedEffect(refreshNotice) {
+        val notice = refreshNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(notice.resolve(context))
+        viewModel.clearRefreshNotice()
     }
 
     if (showFullFolderName) {
@@ -158,6 +174,7 @@ fun ImageGridScreen(
 
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -252,7 +269,13 @@ fun ImageGridScreen(
             }
         }
     ) { padding ->
-        Box(
+        // 一覧を一番上まで戻し、さらに下へ引っ張るとこのフォルダだけを読み直す (Issue #196)。
+        // 全件同期と違い、そのフォルダの MediaStore だけを問い合わせるので短時間で終わる
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                viewModel.refreshFolder(canDelete = accessLevel == MediaAccessLevel.Full)
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
