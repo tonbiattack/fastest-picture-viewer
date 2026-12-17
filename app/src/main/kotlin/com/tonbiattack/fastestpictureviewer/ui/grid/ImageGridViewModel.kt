@@ -3,18 +3,24 @@ package com.tonbiattack.fastestpictureviewer.ui.grid
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.core.util.FolderNames
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
 import com.tonbiattack.fastestpictureviewer.data.FavoriteImageEntity
 import com.tonbiattack.fastestpictureviewer.data.ImageItem
 import com.tonbiattack.fastestpictureviewer.perf.StartupTrace
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshFailure
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshResult
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onEach
@@ -144,6 +150,12 @@ class ImageGridViewModel(
 
     private val searchQuery = MutableStateFlow("")
     private val favoritesOnly = MutableStateFlow(false)
+
+    /** フォルダ単体の読み直し中か (Issue #196)。引っ張って更新のインジケータに使う */
+    private val refreshing = MutableStateFlow(false)
+
+    /** 読み直しの結果を利用者に伝える文言 (Issue #196) */
+    private val refreshMessage = MutableStateFlow<UserMessage?>(null)
 
     private val filterFlow = combine(searchQuery, favoritesOnly) { query, favorites ->
         GridFilter(query = query, favoritesOnly = favorites)
@@ -525,6 +537,57 @@ class ImageGridViewModel(
                 }
             }
         }
+    }
+
+    /** 読み直し中か (Issue #196)。引っ張って更新のインジケータに使う */
+    val isRefreshing: StateFlow<Boolean> = refreshing.asStateFlow()
+
+    /** 読み直し結果の文言 (Issue #196) */
+    val refreshNotice: StateFlow<UserMessage?> = refreshMessage.asStateFlow()
+
+    /**
+     * フォルダ単体を読み直す (Issue #196)。
+     *
+     * 連続で引っ張られても走査が重ならないよう、実行中は何もしない。
+     */
+    fun refreshFolder(canDelete: Boolean) {
+        if (refreshing.value) return
+        val key = folderKey ?: return
+        refreshing.value = true
+        viewModelScope.launch {
+            try {
+                refreshMessage.value = repository.refreshFolder(key, canDelete).toNotice()
+            } catch (t: CancellationException) {
+                throw t
+            } catch (t: Exception) {
+                refreshMessage.value = UserMessage.Text(R.string.grid_refresh_failed)
+            } finally {
+                refreshing.value = false
+            }
+        }
+    }
+
+    /** 読み直し結果の文言を表示し終えたら消す */
+    fun clearRefreshNotice() {
+        refreshMessage.value = null
+    }
+
+    /** 読み直し結果を利用者向けの文言に直す */
+    private fun FolderRefreshResult.toNotice(): UserMessage = when {
+        failure == FolderRefreshFailure.VOLUME_UNAVAILABLE ->
+            UserMessage.Text(R.string.grid_refresh_unavailable)
+
+        failure != null -> UserMessage.Text(R.string.grid_refresh_failed)
+
+        // 外さなかった画像が残っていることは一言伝える
+        skippedRemoval != null -> UserMessage.Text(R.string.grid_refresh_partial)
+
+        hasChanges -> UserMessage.Text(
+            R.string.grid_refresh_done,
+            listOf(addedCount, updatedCount, removedCount)
+        )
+
+        else -> UserMessage.Text(R.string.grid_refresh_no_changes)
     }
 
     private companion object {

@@ -17,6 +17,7 @@ import com.tonbiattack.fastestpictureviewer.data.RecentFolderEntity
 import com.tonbiattack.fastestpictureviewer.data.RepresentativeImageRow
 import com.tonbiattack.fastestpictureviewer.data.TagEntity
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshResult
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.SyncMode
 import com.tonbiattack.fastestpictureviewer.repository.SyncResult
@@ -90,6 +91,12 @@ class ImageViewerViewModelTest {
 
         override suspend fun sync(mode: SyncMode, canDelete: Boolean): SyncResult =
             SyncResult(0, 0, 0, emptyList())
+
+        // ビューアのテストでは単体読み直しは使わない (Issue #196)
+        override suspend fun refreshFolder(
+            folderKey: String,
+            canDelete: Boolean
+        ): FolderRefreshResult = FolderRefreshResult()
         override fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>> = MutableStateFlow(emptyList())
         override suspend fun excludeFolder(volumeName: String, relativePath: String) = Unit
         override suspend fun includeFolder(folderKey: String) = Unit

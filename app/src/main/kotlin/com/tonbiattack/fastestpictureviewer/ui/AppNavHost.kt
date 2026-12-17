@@ -289,6 +289,7 @@ fun AppNavHost(
             }
             ImageGridScreen(
                 viewModel = viewModel,
+                accessLevel = accessLevel,
                 onBack = { navController.popBackStack() },
                 onOpenViewer = { folderKey, index, itemId, favoritesOnly ->
                     navController.navigate(

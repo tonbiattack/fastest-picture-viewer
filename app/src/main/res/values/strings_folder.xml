@@ -101,4 +101,11 @@ If the SD card is removed, this will not run.</item>
 
     <string name="folder_initial_scan">Scanning images for the first time…</string>
 
+    <!-- フォルダ単体の読み直し (Issue #196) -->
+    <string name="grid_refresh_unavailable">Couldn\'t read the storage. Check that the SD card is inserted.</string>
+    <string name="grid_refresh_failed">Couldn\'t reload this folder.</string>
+    <string name="grid_refresh_partial">Reloaded. Images that weren\'t found are kept in the list.</string>
+    <string name="grid_refresh_no_changes">Nothing changed.</string>
+    <string name="grid_refresh_done">Reloaded: %1$d added, %2$d updated, %3$d removed.</string>
+
 </resources>

@@ -15,12 +15,18 @@ import com.tonbiattack.fastestpictureviewer.data.RecentFolderEntity
 import com.tonbiattack.fastestpictureviewer.data.RepresentativeImageRow
 import com.tonbiattack.fastestpictureviewer.data.TagEntity
 import com.tonbiattack.fastestpictureviewer.data.TagWithCount
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshFailure
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshPolicy
+import com.tonbiattack.fastestpictureviewer.repository.FolderRefreshResult
 import com.tonbiattack.fastestpictureviewer.repository.GalleryRepository
 import com.tonbiattack.fastestpictureviewer.repository.SyncMode
 import com.tonbiattack.fastestpictureviewer.repository.SyncResult
 import com.tonbiattack.fastestpictureviewer.repository.StaleCleanupResult
 import com.tonbiattack.fastestpictureviewer.repository.SyncStatus
 import com.tonbiattack.fastestpictureviewer.repository.UnreadableFolderSummary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -101,6 +107,14 @@ class ImageGridViewModelTest {
         /** 復元テスト用に差し替えられる保存位置 (Issue #147) */
         var savedScroll: FolderScrollPositionEntity? = null
 
+        /** フォルダ単体の読み直し呼び出しを記録する (Issue #196) */
+        var refreshCalls = 0
+        var lastRefreshCanDelete: Boolean? = null
+        var refreshResult: FolderRefreshResult = FolderRefreshResult()
+
+        /** 設定すると読み直しをこの完了まで止められる */
+        var refreshGate: CompletableDeferred<Unit>? = null
+
         override val syncStatus: StateFlow<SyncStatus> = MutableStateFlow(SyncStatus.IDLE)
         override fun observeFolderSummaries(): Flow<List<FolderSummaryRow>> = MutableStateFlow(emptyList())
         override suspend fun rebuildFolderSummaryCache() = Unit
@@ -129,6 +143,16 @@ class ImageGridViewModelTest {
 
         // 削除された画像の記録を落とす (Issue #180)
         override suspend fun forgetDeletedImages(itemIds: Collection<String>): Int = itemIds.size
+
+        override suspend fun refreshFolder(
+            folderKey: String,
+            canDelete: Boolean
+        ): FolderRefreshResult {
+            refreshCalls++
+            lastRefreshCanDelete = canDelete
+            refreshGate?.await()
+            return refreshResult
+        }
         override suspend fun excludeFolder(volumeName: String, relativePath: String) = Unit
         override suspend fun includeFolder(folderKey: String) = Unit
         override suspend fun setFolderFavorite(
@@ -545,5 +569,90 @@ class ImageGridViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.restoreScrollPosition)
+    }
+
+    @Test
+    fun `引っ張って更新で現在のフォルダだけを読み直す`() = runTest {
+        val repo = FakeRepository(images(5))
+        repo.refreshResult = FolderRefreshResult(addedCount = 2, removedCount = 1)
+        val vm = viewModel(repo = repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.refreshFolder(canDelete = true)
+        advanceUntilIdle()
+
+        // 完全アクセスなら、見つからない画像も一覧から外してよい
+        assertEquals(1, repo.refreshCalls)
+        assertEquals(true, repo.lastRefreshCanDelete)
+        assertFalse(vm.isRefreshing.value)
+        val notice = vm.refreshNotice.value as UserMessage.Text
+        assertEquals(R.string.grid_refresh_done, notice.resId)
+    }
+
+    @Test
+    fun `部分アクセスでは削除を許可しない`() = runTest {
+        val repo = FakeRepository(images(5))
+        val vm = viewModel(repo = repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.refreshFolder(canDelete = false)
+        advanceUntilIdle()
+
+        assertEquals(false, repo.lastRefreshCanDelete)
+    }
+
+    @Test
+    fun `読み直し中は実行中になり二重に走らない`() = runTest {
+        val repo = FakeRepository(images(5))
+        repo.refreshGate = CompletableDeferred()
+        val vm = viewModel(repo = repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.refreshFolder(canDelete = true)
+        advanceUntilIdle()
+        assertTrue(vm.isRefreshing.value)
+
+        // 連続で引っ張られても走査は重ねない
+        vm.refreshFolder(canDelete = true)
+        advanceUntilIdle()
+        assertEquals(1, repo.refreshCalls)
+
+        repo.refreshGate?.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.isRefreshing.value)
+    }
+
+    @Test
+    fun `読み直し結果に応じた文言を表示して消せる`() = runTest {
+        val repo = FakeRepository(images(5))
+        val vm = viewModel(repo = repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // SD カードが抜けているときは、消えたと誤解させない文言にする
+        repo.refreshResult = FolderRefreshResult(failure = FolderRefreshFailure.VOLUME_UNAVAILABLE)
+        vm.refreshFolder(canDelete = true)
+        advanceUntilIdle()
+        assertEquals(
+            R.string.grid_refresh_unavailable,
+            (vm.refreshNotice.value as UserMessage.Text).resId
+        )
+
+        vm.clearRefreshNotice()
+        assertNull(vm.refreshNotice.value)
+
+        // 見つからない画像を残した場合は、その旨を伝える
+        repo.refreshResult = FolderRefreshResult(
+            skippedRemoval = FolderRefreshPolicy.Reason.PARTIAL_ACCESS
+        )
+        vm.refreshFolder(canDelete = false)
+        advanceUntilIdle()
+        assertEquals(
+            R.string.grid_refresh_partial,
+            (vm.refreshNotice.value as UserMessage.Text).resId
+        )
     }
 }

@@ -1068,6 +1068,89 @@ class GalleryRepositoryImpl(
     }
 
     /**
+     * 1 つのフォルダだけを MediaStore から読み直す (Issue #196)。
+     *
+     * 全件同期 ([runSync]) と違い、走査対象はそのフォルダだけ。フォルダを開いたまま
+     * 引っ張って読み直す操作に使うため、1 回あたりの時間を短く抑えたい。
+     */
+    override suspend fun refreshFolder(
+        folderKey: String,
+        canDelete: Boolean
+    ): FolderRefreshResult = withContext(Dispatchers.IO) {
+        val volumeName = folderKey.substringBefore(':', missingDelimiterValue = "")
+        val relativePath = FolderKeys.normalizeRelativePath(
+            folderKey.substringAfter(':', missingDelimiterValue = "")
+        )
+        if (volumeName.isEmpty()) {
+            return@withContext FolderRefreshResult(failure = FolderRefreshFailure.QUERY_FAILED)
+        }
+        // SD カードが抜けているだけの状態で「写真が消えた」と判断しない
+        if (!isVolumeReadable(volumeName)) {
+            return@withContext FolderRefreshResult(
+                failure = FolderRefreshFailure.VOLUME_UNAVAILABLE
+            )
+        }
+
+        // 読み直し前に DB にあった ID。走査で見つかった分だけ取り除き、残りを見つからない行とする
+        val cachedIds = imageDao.getImages(folderKey).mapTo(HashSet()) { it.id }
+        var added = 0
+        var updated = 0
+        val querySucceeded = try {
+            // カーソルを開けなかった場合は false が返る。0 件と区別するために戻り値を使う
+            scanner.scanFolderBatched(volumeName, relativePath) { batch ->
+                val existing = imageDao.getImagesByIds(batch.map { it.id })
+                val plan = PendingSyncPlanner.plan(batch, existing)
+                if (plan.upserts.isNotEmpty()) {
+                    imageDao.upsertAll(plan.upserts)
+                }
+                batch.forEach { cachedIds.remove(it.id) }
+                val existingIds = existing.mapTo(hashSetOf()) { it.id }
+                val newlyAdded = plan.upserts.count { it.id !in existingIds }
+                added += newlyAdded
+                updated += plan.upserts.size - newlyAdded
+            }
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            // 例外メッセージに個人のパスが含まれうるため、種類だけ記録する
+            Log.w("FPV-Perf", "folder refresh failed: ${t.javaClass.simpleName}")
+            false
+        }
+
+        var removed = 0
+        var skippedRemoval: FolderRefreshPolicy.Reason? = null
+        if (cachedIds.isNotEmpty()) {
+            when (val decision = FolderRefreshPolicy.decide(querySucceeded, canDelete)) {
+                is FolderRefreshPolicy.Decision.Allowed -> {
+                    // 利用者が明示的に読み直したフォルダなので、空になった場合も反映する
+                    cachedIds.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+                        removed += imageDao.deleteImagesByIds(chunk)
+                        // 存在しない画像を指したままのお気に入り・開けなかった記録を残さない
+                        chunk.forEach { itemId -> favoriteDao.remove(itemId) }
+                        imageDao.deleteUnreadable(chunk)
+                    }
+                }
+
+                is FolderRefreshPolicy.Decision.Skipped -> skippedRemoval = decision.reason
+            }
+        }
+
+        if (added > 0 || updated > 0 || removed > 0) {
+            // フォルダ一覧の件数・代表画像が変わるため作り直す。失敗しても一覧表示は続ける
+            runCatching { rebuildFolderSummaryCache() }
+            onUserDataChanged()
+        }
+
+        FolderRefreshResult(
+            addedCount = added,
+            updatedCount = updated,
+            removedCount = removed,
+            failure = if (querySucceeded) null else FolderRefreshFailure.QUERY_FAILED,
+            skippedRemoval = skippedRemoval
+        )
+    }
+
+    /**
      * 削除直前にボリュームを読めるか確認する (Issue #92)。
      *
      * 走査中に SD カードが抜けた場合、走査結果だけでは判断できない。
