@@ -75,7 +75,7 @@ No network access at all — Pictobi does not request the internet permission. N
 Video playback, photo editing, and cloud sync are out of scope. Pictobi is a viewer for photos already on your device.
 
 ■ Permissions
-Photo access is used only to read your images. Nothing is deleted or modified. On Android 14 and later you can grant access to selected photos only; Pictobi will show those.
+Photo access is used only to read your images. Nothing is deleted outright: photos are moved to the device's trash only when you ask for it and approve Android's dialog, and you can restore them from the trash if your device has one. On Android 14 and later you can grant access to selected photos only; Pictobi will show those.
 
 ■ Requirements
 Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microSD card.

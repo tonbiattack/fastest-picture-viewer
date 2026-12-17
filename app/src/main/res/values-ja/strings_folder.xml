@@ -62,7 +62,7 @@ SD カードが外れている場合は実行されません。</item>
     <plurals name="folder_trash_message">
         <item quantity="other">「%2$s」の %1$d 枚を端末のゴミ箱へ移動しますか？</item>
     </plurals>
-    <string name="folder_trash_note">ゴミ箱に残っている間は端末側から復元できます。お気に入りとタグはこのアプリから外れます。残る日数は端末によって異なり、保証されません。</string>
+    <string name="folder_trash_note">端末に「ゴミ箱」がある場合は、そこに残っている間は復元できます。お気に入りとタグはこのアプリから外れます。残る日数は端末によって異なり、保証されません。</string>
     <string name="folder_selection_summary">選択中 %1$d 件 / 検索結果 %2$d 件</string>
     <plurals name="folder_bulk_tag_selected">
         <item quantity="other">選択した %1$d 件にタグ付与</item>

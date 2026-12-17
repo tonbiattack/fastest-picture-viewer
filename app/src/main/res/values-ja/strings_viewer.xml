@@ -25,7 +25,7 @@
     <string name="viewer_trash_image">この画像をゴミ箱へ移動</string>
     <string name="viewer_trash_title">画像をゴミ箱へ移動</string>
     <string name="viewer_trash_message">「%1$s」を端末のゴミ箱へ移動しますか？</string>
-    <string name="viewer_trash_note">ゴミ箱に残っている間は、端末側から復元できます。残る日数は端末によって異なり、保証されません。</string>
+    <string name="viewer_trash_note">端末に「ゴミ箱」がある場合は、そこに残っている間は復元できます。残る日数は端末によって異なり、保証されません。</string>
     <plurals name="viewer_slideshow_interval_seconds">
         <item quantity="other">%1$d秒</item>
     </plurals>

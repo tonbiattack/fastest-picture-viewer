@@ -26,7 +26,7 @@
     <string name="viewer_trash_image">Move this image to trash</string>
     <string name="viewer_trash_title">Move image to trash</string>
     <string name="viewer_trash_message">Move \"%1$s\" to the device\'s trash?</string>
-    <string name="viewer_trash_note">You can restore it from the device\'s trash while it is kept there. How many days it stays depends on your device, so we can\'t guarantee it.</string>
+    <string name="viewer_trash_note">If your device has a trash, you can restore it from there while it is kept. How many days it stays depends on your device, so we can\'t guarantee it.</string>
     <plurals name="viewer_slideshow_interval_seconds">
         <item quantity="one">%1$d sec</item>
         <item quantity="other">%1$d sec</item>
