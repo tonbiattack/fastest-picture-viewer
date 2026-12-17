@@ -64,6 +64,18 @@ interface GalleryRepository {
     /** お気に入り一覧を購読する */
     fun observeFavorites(): Flow<List<FavoriteImageEntity>>
 
+    /**
+     * OS の削除確認ダイアログで承認された画像を、このアプリの記録からも取り除く (Issue #180)。
+     *
+     * 元ファイルの削除は OS (MediaStore) が行う。この関数はファイルには触れず、
+     * 画像の行・お気に入り・「開けなかった」記録だけを片付けてフォルダ集計を作り直す。
+     * 承認された直後に呼ぶ前提で、対象が空なら何もせず 0 を返す。
+     *
+     * @param itemIds 削除された画像 ID (= content URI 文字列)
+     * @return 実際に取り除いた画像の件数
+     */
+    suspend fun forgetDeletedImages(itemIds: Collection<String>): Int
+
     /** 除外フォルダ一覧を購読する */
     fun observeExcludedFolders(): Flow<List<ExcludedFolderEntity>>
 

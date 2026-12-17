@@ -1,6 +1,8 @@
 package com.tonbiattack.fastestpictureviewer.ui.viewer
 
 import androidx.lifecycle.SavedStateHandle
+import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
 import com.tonbiattack.fastestpictureviewer.data.ExcludedFolderEntity
@@ -59,10 +61,11 @@ class ImageViewerViewModelTest {
         override suspend fun rebuildFolderSummaryCache() = Unit
 
         override fun observeRepresentatives(): Flow<List<RepresentativeImageRow>> = MutableStateFlow(emptyList())
+        private val imagesFlow = MutableStateFlow(images)
         override fun observeImages(
             folderKey: String,
             sortMode: ImageSortMode
-        ): Flow<List<ImageItem>> = MutableStateFlow(images)
+        ): Flow<List<ImageItem>> = imagesFlow
 
         private val favoritesFlow = MutableStateFlow<List<FavoriteImageEntity>>(
             initialFavoriteIds.map { FavoriteImageEntity(itemId = it, addedAtSec = 1L) }
@@ -75,6 +78,14 @@ class ImageViewerViewModelTest {
             } else {
                 favoritesFlow.value.filterNot { it.itemId == itemId }
             }
+        }
+
+        // 削除された画像を一覧とお気に入りの両方から消す (Issue #180)
+        override suspend fun forgetDeletedImages(itemIds: Collection<String>): Int {
+            val before = imagesFlow.value.size
+            imagesFlow.value = imagesFlow.value.filterNot { it.id in itemIds }
+            favoritesFlow.value = favoritesFlow.value.filterNot { it.itemId in itemIds }
+            return before - imagesFlow.value.size
         }
 
         override suspend fun sync(mode: SyncMode, canDelete: Boolean): SyncResult =
@@ -631,6 +642,108 @@ class ImageViewerViewModelTest {
         advanceUntilIdle()
 
         assertEquals(all.map { it.id }, vm.uiState.value.images.map { it.id })
+    }
+
+    // ---- 画像の削除 (Issue #180) ----
+
+    /** 削除に対応した OS として組み立てる (実機の API レベルに依存させない) */
+    private fun deletionViewModel(
+        repo: GalleryRepository,
+        startIndex: Int = 0
+    ): ImageViewerViewModel {
+        val handle = SavedStateHandle(
+            mapOf("folderKey" to "v:Pictures/", "startIndex" to startIndex)
+        )
+        return ImageViewerViewModel(repo, handle, deletionSupported = { true })
+    }
+
+    @Test
+    fun `削除を要求すると確認対象になり取り消せる`() = runTest {
+        val vm = deletionViewModel(FakeRepository(images(3)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.requestDelete("id1")
+        assertEquals("id1", vm.deleteTarget.value)
+
+        vm.cancelDelete()
+        assertNull("取り消しても対象が残っている", vm.deleteTarget.value)
+    }
+
+    @Test
+    fun `承認されると一覧から画像が消えて結果が伝わる`() = runTest {
+        val vm = deletionViewModel(FakeRepository(images(3)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.requestDelete("id1")
+        // 確認ダイアログで「削除」を押した時点で、OS へ渡す対象が確定する
+        assertEquals(listOf("id1"), vm.beginDelete())
+
+        vm.onDeleteResult(true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("id0", "id2"), vm.uiState.value.images.map { it.id })
+        val message = vm.deleteMessage.value
+        assertTrue("結果が件数付きの文言になっていない: $message", message is UserMessage.Plural)
+        message as UserMessage.Plural
+        assertEquals(R.plurals.delete_done, message.resId)
+        assertEquals(1, message.count)
+
+        vm.clearDeleteMessage()
+        assertNull(vm.deleteMessage.value)
+    }
+
+    @Test
+    fun `承認されなければ一覧は変わらない`() = runTest {
+        val vm = deletionViewModel(FakeRepository(images(3)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.requestDelete("id1")
+        vm.beginDelete()
+        vm.onDeleteResult(false)
+        advanceUntilIdle()
+
+        assertEquals(3, vm.uiState.value.images.size)
+        val message = vm.deleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_cancelled, (message as UserMessage.Text).resId)
+    }
+
+    @Test
+    fun `対象が一覧に無ければ削除せず案内する`() = runTest {
+        val vm = deletionViewModel(FakeRepository(images(2)))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // 確認ダイアログを出した後に、別の操作で一覧から消えた状況
+        vm.requestDelete("unknown")
+        assertNull(vm.beginDelete())
+        val message = vm.deleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_target_gone, (message as UserMessage.Text).resId)
+    }
+
+    @Test
+    fun `非対応のOSでは確認を出さず案内する`() = runTest {
+        val handle = SavedStateHandle(
+            mapOf("folderKey" to "v:Pictures/", "startIndex" to 0)
+        )
+        val vm = ImageViewerViewModel(
+            FakeRepository(images(1)),
+            handle,
+            deletionSupported = { false }
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.requestDelete("id0")
+
+        assertNull("非対応なのに確認対象が立っている", vm.deleteTarget.value)
+        val message = vm.deleteMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.delete_unsupported, (message as UserMessage.Text).resId)
     }
 
     /** 並び順に応じて返す順序を変える Fake。Issue #137 の確認用 */

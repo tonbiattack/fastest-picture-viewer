@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +82,8 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.memory.MemoryCache
 import com.tonbiattack.fastestpictureviewer.R
+import com.tonbiattack.fastestpictureviewer.core.media.ImageDeletion
+import com.tonbiattack.fastestpictureviewer.core.ui.resolve
 import com.tonbiattack.fastestpictureviewer.ui.common.folderNameLabel
 import com.tonbiattack.fastestpictureviewer.core.image.GalleryImageCacheKeys
 import com.tonbiattack.fastestpictureviewer.core.image.toViewerImageRequest
@@ -126,6 +132,26 @@ fun ImageViewerScreen(
     var showInfo by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubValue by remember { mutableStateOf(0f) }
+
+    // ---- 画像の削除 (Issue #195) ----
+
+    // OS の削除確認ダイアログの結果を受け取る
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        viewModel.onDeleteResult(result.resultCode == Activity.RESULT_OK)
+    }
+    val deleteTargetId by viewModel.deleteTarget.collectAsStateWithLifecycle()
+    val deleteMessage by viewModel.deleteMessage.collectAsStateWithLifecycle()
+    // 非対応の古い OS ではメニュー項目自体を出さない
+    val deletionSupported = remember { ImageDeletion.isSupported() }
+
+    // 削除の結果は画面を閉じた後も伝わるよう Toast で出す
+    LaunchedEffect(deleteMessage) {
+        val message = deleteMessage ?: return@LaunchedEffect
+        Toast.makeText(context, message.resolve(context), Toast.LENGTH_SHORT).show()
+        viewModel.clearDeleteMessage()
+    }
 
     // 先読みと表示で同じデコードサイズを使う (Issue #101)。
     // 画面の利用可能サイズを基準にすると、レイアウト前から同じ値で要求できる
@@ -178,6 +204,17 @@ fun ImageViewerScreen(
     // 没入型表示中は戻る操作でまず通常表示に戻し、次の戻るで一覧へ返る
     BackHandler {
         if (immersive) immersive = false else closeViewer()
+    }
+
+    // 削除の結果、1 枚も残らなくなったら一覧へ戻る。
+    // 最初から空の状態で開かれた場合は閉じない (戻り先が分からなくなるため)
+    var hadImages by remember { mutableStateOf(false) }
+    LaunchedEffect(state.images.isEmpty()) {
+        if (state.images.isEmpty()) {
+            if (hadImages) closeViewer()
+        } else {
+            hadImages = true
+        }
     }
 
     // 現在ページの変化を ViewModel に記録し、プロセス再生成後に復元できるようにする。
@@ -313,6 +350,62 @@ fun ImageViewerScreen(
         ImageInfoSheet(image = currentImage, onDismiss = { showInfo = false })
     }
 
+    // 削除前の確認。実際に消えるのは OS のダイアログで承認した後
+    if (deleteTargetId != null) {
+        val target = state.images.firstOrNull { it.id == deleteTargetId }
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelDelete() },
+            title = { Text(stringResource(R.string.viewer_delete_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            R.string.viewer_delete_message,
+                            target?.displayName ?: ""
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.viewer_delete_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        // 対象の URI を確定してから OS の確認ダイアログを出す
+                        val uris = viewModel.beginDelete()
+                        val sender = uris?.let { ids ->
+                            ImageDeletion.createDeleteRequest(
+                                context.contentResolver,
+                                ids.map(Uri::parse)
+                            )
+                        }
+                        if (sender == null) {
+                            viewModel.onDeleteRequestFailed()
+                        } else {
+                            deleteLauncher.launch(
+                                IntentSenderRequest.Builder(sender).build()
+                            )
+                        }
+                    }
+                ) {
+                    Text(
+                        stringResource(R.string.common_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelDelete() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         containerColor = MaterialTheme.colorScheme.background,
@@ -415,6 +508,23 @@ fun ImageViewerScreen(
                                             showInfo = true
                                         }
                                     )
+                                    // この画像を削除する (Issue #195)。
+                                    // 誤操作を避けるため、項目を他の操作と区切る
+                                    if (deletionSupported) {
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(R.string.viewer_delete_image),
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            onClick = {
+                                                menuExpanded = false
+                                                viewModel.requestDelete(currentImage.id)
+                                            }
+                                        )
+                                    }
                                     // 前後のフォルダへ移動 (Issue #57)。一覧の並び順・絞り込みを引き継ぐ
                                     if (adjacent.hasPrevious) {
                                         DropdownMenuItem(

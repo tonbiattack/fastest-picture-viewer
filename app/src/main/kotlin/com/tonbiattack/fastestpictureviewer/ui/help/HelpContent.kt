@@ -58,6 +58,10 @@ object HelpContent {
             bodyRes = R.string.help_section_favorites_body
         ),
         Section(
+            titleRes = R.string.help_section_delete_title,
+            bodyRes = R.string.help_section_delete_body
+        ),
+        Section(
             titleRes = R.string.help_section_display_title,
             bodyRes = R.string.help_section_display_body
         ),

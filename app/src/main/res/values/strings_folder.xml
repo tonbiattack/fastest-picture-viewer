@@ -64,6 +64,14 @@ If the SD card is removed, this will not run.</item>
     <string name="folder_favorite_add_short">Add to favorites</string>
     <string name="folder_tag_edit">Edit tags</string>
     <string name="folder_exclude_menu">Exclude this folder</string>
+    <!-- フォルダの削除 (Issue #180) -->
+    <string name="folder_delete_menu">Delete this folder</string>
+    <string name="folder_delete_title">Delete folder</string>
+    <plurals name="folder_delete_message">
+        <item quantity="one">Delete the %1$d photo in \"%2$s\" from this device?</item>
+        <item quantity="other">Delete all %1$d photos in \"%2$s\" from this device?</item>
+    </plurals>
+    <string name="folder_delete_note">The photo files are deleted. Favorites and tags on them are removed too. You can\'t undo this from the app.</string>
     <string name="folder_selection_summary">Selected: %1$d / in results: %2$d</string>
     <plurals name="folder_bulk_tag_selected">
         <item quantity="one">Apply tags to %1$d selected folder</item>

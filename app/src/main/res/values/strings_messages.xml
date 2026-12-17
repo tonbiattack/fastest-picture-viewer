@@ -11,9 +11,23 @@
     <string name="deletion_skipped_volume">Skipped applying deletions because the storage could not be read.</string>
     <string name="deletion_skipped_too_large">Skipped applying deletions because the number of deletions was unusually large.</string>
 
+    <!-- 写真の削除 (Issue #180) -->
+    <string name="delete_unsupported">Deleting photos from the app needs Android 11 or later. Use the device\'s Gallery app instead.</string>
+    <string name="delete_cancelled">Deletion was cancelled.</string>
+    <string name="delete_failed">Couldn\'t delete. The photo is still on this device.</string>
+    <string name="delete_no_target">There is nothing to delete.</string>
+    <string name="delete_target_gone">The photo is already gone.</string>
+    <plurals name="delete_done">
+        <item quantity="one">Deleted %1$d photo.</item>
+        <item quantity="other">Deleted %1$d photos.</item>
+    </plurals>
+    <plurals name="delete_partial_cancelled">
+        <item quantity="one">Deleted %1$d photo. The rest was cancelled.</item>
+        <item quantity="other">Deleted %1$d photos. The rest was cancelled.</item>
+    </plurals>
+
     <!-- 実体の無い行の整理 -->
-    <string name="cleanup_failed">Cleanup failed.</string>
-    <string name="cleanup_none">There was nothing to clean up.</string>
+    <string name="cleanup_failed">Cleanup failed.</string>    <string name="cleanup_none">There was nothing to clean up.</string>
     <plurals name="cleanup_done">
         <item quantity="one">Cleaned up information for %1$d photo.</item>
         <item quantity="other">Cleaned up information for %1$d photos.</item>

@@ -23,6 +23,9 @@
     <string name="help_section_favorites_title">Favorites and exclusions</string>
     <string name="help_section_favorites_body">- Folder favorites: long-press a folder and choose Add to favorites\n- Image favorites: tap the star in the grid or viewer\n- Favorite images list: Favorite images in the menu\n- Excluded folders: long-press a folder and choose Exclude this folder. This only hides it from the list; photos are not deleted\n- To undo an exclusion: use Excluded folders in the menu</string>
 
+    <string name="help_section_delete_title">Deleting images</string>
+    <string name="help_section_delete_body">- One image: open the menu at the top right of the viewer and choose Delete this image\n- A whole folder: long-press a folder and choose Delete images in folder\n\nAndroid always asks for confirmation in its own dialog. Cancelling deletes nothing, and this app cannot skip that confirmation.\n\nDeleted images disappear from the app right away and are no longer visible to other apps either (devices with a trash may keep them there for a few days).\nWhen a folder holds many images, confirmation is requested 500 at a time. Cancelling part-way keeps the images you already approved deleted.\n\nOn Android 10 and older the delete menu is not shown.</string>
+
     <string name="help_section_display_title">Display settings</string>
     <string name="help_section_display_body">In Display settings in the menu you can change the following.\n\n- Number of columns in the folder list (1 to 8)\n- Sort order of the folder list (last updated, recently viewed)\n- Whether to show the Resume card\n- Whether to show the Missing images notice\n\nChange the number of columns in the image grid (1 to 8) from the image list menu. Portrait and landscape are saved separately.\n\nIn both the folder list and the image grid you can pinch with two fingers to change columns. The number of columns is saved when you lift your fingers.</string>
 
