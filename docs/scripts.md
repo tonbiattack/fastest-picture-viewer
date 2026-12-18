@@ -24,6 +24,7 @@
 | `ui_find.py` | 取得した UI XML から指定文字列の要素と中央座標を表示 |
 | `ui_switches.py` | UI XML から `checkable` な要素の `checked` 状態を一覧表示 |
 | `apk_has_string.py` | APK 内の dex に指定文字列が含まれるか確認（ビルド反映の確認用） |
+| `make-play-store-package.py` | Google Play 送付用パッケージ（AAB・掲載文・画像・入力メモ）を作成 |
 
 ## 実機 UI 操作（ui.ps1）
 
@@ -266,3 +267,19 @@ powershell -ExecutionPolicy Bypass -File scripts\transfer-to-sd.ps1 `
 - 端末の写真・アプリデータは削除しない。失敗時は終了コード 3。
 - 転送後はアプリの**手動更新**を実行する（MediaStore の反映が遅れるため）。
 - 実測値と MTP 側の対策は [PC から SD カードへ転送する手順](sd-transfer.md) を参照。
+
+## Google Play 送付用パッケージ（make-play-store-package.py）
+
+Play Console へ渡す AAB・掲載文・画像・プライバシーポリシー・入力メモを
+`dist/Pictobi-GooglePlay-v<version>/` と zip にまとめる（Issue #121）。
+
+```powershell
+# 既定のバージョンで（dist/play-store-v<version>/aab/Pictobi-<version>.aab を使う）
+python -X utf8 scripts\make-play-store-package.py --run-id <Play AAB の run ID>
+```
+
+- 出力先は必ず `dist/` 配下。既存の出力フォルダは作り直す。
+- 署名済み AAB は再署名・再ビルドしない。ワークフローの Artifact を所定の場所に置く。
+- 掲載文は `docs/store-listing.md` と `docs/store-listing-en.md` のコードブロックから抽出し、
+  文字数上限（短い説明 80 / 詳しい説明 4000 / リリースノート 500）を超えたら失敗する。
+- 外部への送信・ダウンロードは行わない。完成物は `dist/`（`.gitignore` 対象）にだけ置く。

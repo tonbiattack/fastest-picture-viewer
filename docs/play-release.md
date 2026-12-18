@@ -117,20 +117,21 @@ Play に公開すると、**署名の扱いが GitHub Releases と変わる**。
 | 項目 | 入力値 |
 | --- | --- |
 | アプリ名 | Pictobi |
-| 既定の言語 | 日本語 |
+| 既定の言語 | 英語 (en-US)（アプリの既定言語 FR-50 に合わせる） |
 | アプリまたはゲーム | アプリ |
 | 無料または有料 | 無料 |
 | 宣言 | 該当するものにチェック |
 
 ### 5-3. ストアの掲載情報
 
-`docs/store-listing.md` の内容をそのまま入力する。
+既定言語 (en-US) は `docs/store-listing-en.md`、追加言語 (ja-JP) は `docs/store-listing.md` の内容を入力する。
 
 - 短い説明（80 文字以内）
 - 詳しい説明（4000 文字以内）
 - アプリのアイコン: `store/icon-512.png`
 - フィーチャーグラフィック: `store/feature-graphic-1024x500.png`
-- スマートフォンのスクリーンショット: `store/screenshots/` の 4 枚
+- 英語のスマートフォン スクリーンショット: `store/screenshots-en/` の 4 枚
+- 日本語のスマートフォン スクリーンショット: `store/screenshots/` の 4 枚
 
 ### 5-4. プライバシーポリシー
 
@@ -241,6 +242,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build-aab.ps1
 クローズド テストのテスターは 12 人以上が参加済み（初回起動 12 台）。
 本番公開の前提条件（クローズドテストの期間・人数）は Play Console の案内で確認する。
 
+v0.15.3（versionCode 1503）の署名済み AAB は 2026-12-18 に GitHub Actions の
+`Play AAB` ワークフロー（run 50227444959、artifact `pictobi-aab`）で生成した。
+Play Console へのアップロードはまだ行っていない。
+
 ### ロールバック
 
 Play は一度公開したバージョンを取り下げられない。
@@ -276,3 +281,6 @@ Play は一度公開したバージョンを取り下げられない。
 - [ ] リリース署名済み APK を実機へ入れての動作確認
       （debug 署名と衝突するため、未実施）
 - [ ] Play への自動アップロード（`PLAY_SERVICE_ACCOUNT_JSON` 未登録のため未検証）
+- [x] v0.15.3（1503）の署名済み AAB を GitHub Actions で生成・署名検証（2026-12-18）
+- [x] ストア掲載文とプライバシーポリシーを v0.15.3 の内容に更新（2026-12-18）
+- [ ] Play Console の掲載情報・データセーフティ・リリースノートへ v0.15.3 の文面を反映（オーナー / Muse）

@@ -189,6 +189,9 @@ Issue・Pull Request を歓迎します。
 | [性能計測](docs/benchmark.md) | 起動・復帰・スワイプの計測方法と実測値。他アプリとの比較を含む |
 | [APK の導入・更新](docs/install-and-update.md) | インストールとトラブルシューティング |
 | [リリース手順](docs/release.md) | 署名・タグ・GitHub Releases |
+| [Google Play 公開手順](docs/play-release.md) | AAB・掲載・署名・リリース作業 |
+| [Google Play 掲載情報](docs/store-listing.md) | 日本語の掲載文・データセーフティ原稿 |
+| [Play Console 入力メモ](docs/play-console-inputs.md) | データセーフティ・権限・レーティングの回答集 |
 | [署名鍵の運用](docs/signing-policy.md) | 鍵の作成・保管・バックアップ |
 | [ビルド環境](docs/build-environment.md) | Windows 11 のセットアップ |
 | [スクリプト](docs/scripts.md) | ビルド・実機操作・UI 補助 |
