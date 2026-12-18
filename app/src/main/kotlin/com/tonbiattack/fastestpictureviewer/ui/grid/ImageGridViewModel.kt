@@ -710,7 +710,9 @@ class ImageGridViewModel(
 
         hasChanges -> UserMessage.Text(
             R.string.grid_refresh_done,
-            listOf(addedCount, updatedCount, removedCount)
+            addedCount,
+            updatedCount,
+            removedCount
         )
 
         else -> UserMessage.Text(R.string.grid_refresh_no_changes)

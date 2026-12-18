@@ -594,6 +594,9 @@ class ImageGridViewModelTest {
         assertFalse(vm.isRefreshing.value)
         val notice = vm.refreshNotice.value as UserMessage.Text
         assertEquals(R.string.grid_refresh_done, notice.resId)
+        // 書式引数を配列に包むと Context.getString の %d 変換でクラッシュするため、
+        // 追加・更新・削除の件数を個別の引数として渡していることを確認する
+        assertEquals(listOf(2, 0, 1), notice.args.toList())
     }
 
     @Test
