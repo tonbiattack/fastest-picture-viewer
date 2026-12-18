@@ -291,6 +291,33 @@ data class UnreadableImageEntity(
 )
 
 /**
+ * アプリから削除・ゴミ箱移動した画像の記録 (Issue #206)。
+ *
+ * ゴミ箱から復元されると MediaStore には同じ `_id` と同じ `DATE_MODIFIED` のまま
+ * 行が戻る。差分同期は `DATE_MODIFIED` の新しい行しか取り込まないため、
+ * このテーブルに残した ID を MediaStore へ直接問い合わせ、戻っていたら一覧へ戻す。
+ *
+ * 端末のゴミ箱の保持期間は機種で異なるため、しばらく残してから掃除する。
+ */
+@Entity(
+    tableName = "recently_removed_images",
+    indices = [Index(value = ["volumeName"])]
+)
+data class RecentlyRemovedImageEntity(
+    /** 対応する images.id (content URI 文字列) */
+    @PrimaryKey @ColumnInfo(name = "itemId") val itemId: String,
+
+    /** MediaStore の _id。復元確認のクエリに使う */
+    @ColumnInfo(name = "mediaId") val mediaId: Long,
+
+    /** MediaStore のボリューム名 */
+    @ColumnInfo(name = "volumeName") val volumeName: String,
+
+    /** 削除・ゴミ箱移動として記録した日時 (エポック秒) */
+    @ColumnInfo(name = "removedAtSec") val removedAtSec: Long
+)
+
+/**
  * お気に入り。画像ファイル本体には一切変更を加えず、DB 内のフラグだけで管理する。
  * 別テーブルにすることで、走査による images の再 upsert でお気に入りが失われない。
  */

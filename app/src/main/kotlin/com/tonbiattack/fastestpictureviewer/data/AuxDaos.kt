@@ -119,6 +119,33 @@ interface FavoriteFolderDao {
     suspend fun getAll(): List<FavoriteFolderEntity>
 }
 
+/**
+ * アプリから削除・ゴミ箱移動した画像の DAO (Issue #206)。
+ * 復元確認のため、ボリューム単位で読み出し、見つかったものから消す。
+ */
+@Dao
+interface RecentlyRemovedImageDao {
+
+    @Query("SELECT * FROM recently_removed_images WHERE volumeName = :volumeName")
+    suspend fun getByVolume(volumeName: String): List<RecentlyRemovedImageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<RecentlyRemovedImageEntity>)
+
+    @Query("DELETE FROM recently_removed_images WHERE itemId IN (:itemIds)")
+    suspend fun removeByIds(itemIds: List<String>)
+
+    /** 保持期間を過ぎた記録を掃除する */
+    @Query("DELETE FROM recently_removed_images WHERE removedAtSec < :cutoffSec")
+    suspend fun removeOlderThan(cutoffSec: Long): Int
+
+    @Query("SELECT COUNT(*) FROM recently_removed_images")
+    suspend fun count(): Long
+
+    @Query("DELETE FROM recently_removed_images")
+    suspend fun clear()
+}
+
 /** お気に入りの DAO */
 @Dao
 interface FavoriteImageDao {
