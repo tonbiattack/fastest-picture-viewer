@@ -61,6 +61,7 @@ internal class PreservingOpenHelperFactory(
  * - sync_state:               差分同期の時刻管理 (単一行)
  * - volume_sync_state:        ボリューム単位の MediaStore 世代番号管理
  * - favorite_images:          画像単位のお気に入り (本体画像に変更を加えない)
+ * - recently_removed_images:  削除・ゴミ箱移動した画像の記録 (復元の検出、Issue #206)
  * - favorite_folders:         フォルダ単位のお気に入り
  * - excluded_folders:         フォルダ一覧から除外するフォルダ (非破壊)
  * - folder_scroll_positions:  フォルダ別の画像一覧スクロール位置
@@ -78,6 +79,7 @@ internal class PreservingOpenHelperFactory(
         SyncStateEntity::class,
         VolumeSyncStateEntity::class,
         FavoriteImageEntity::class,
+        RecentlyRemovedImageEntity::class,
         FavoriteFolderEntity::class,
         ExcludedFolderEntity::class,
         FolderScrollPositionEntity::class,
@@ -90,7 +92,7 @@ internal class PreservingOpenHelperFactory(
         FolderRepresentativeEntity::class,
         FolderSummaryStateEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -99,6 +101,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syncStateDao(): SyncStateDao
     abstract fun volumeSyncStateDao(): VolumeSyncStateDao
     abstract fun favoriteImageDao(): FavoriteImageDao
+    abstract fun recentlyRemovedImageDao(): RecentlyRemovedImageDao
     abstract fun favoriteFolderDao(): FavoriteFolderDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
     abstract fun folderScrollPositionDao(): FolderScrollPositionDao
@@ -133,7 +136,8 @@ abstract class AppDatabase : RoomDatabase() {
                 MIGRATION_7_8,
                 MIGRATION_8_9,
                 MIGRATION_9_10,
-                MIGRATION_10_11
+                MIGRATION_10_11,
+                MIGRATION_11_12
             ).addCallback(CACHE_INVALIDATION_CALLBACK).build()
             try {
                 // 実際にファイルを開かせる。破損ならここで例外になる
@@ -410,6 +414,33 @@ abstract class AppDatabase : RoomDatabase() {
                         PRIMARY KEY(`id`)
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        /**
+         * v11 → v12: 削除・ゴミ箱移動した画像の記録テーブルを追加する (Issue #206)。
+         *
+         * ゴミ箱から復元された画像は、同じ _id・同じ DATE_MODIFIED のまま
+         * MediaStore に戻るため、通常の差分走査では見つからない。
+         * 記録した ID を直接問い合わせて復元を検出する。既存データは維持する。
+         */
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `recently_removed_images` (
+                        `itemId` TEXT NOT NULL,
+                        `mediaId` INTEGER NOT NULL,
+                        `volumeName` TEXT NOT NULL,
+                        `removedAtSec` INTEGER NOT NULL,
+                        PRIMARY KEY(`itemId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_recently_removed_images_volumeName` " +
+                        "ON `recently_removed_images` (`volumeName`)"
                 )
             }
         }

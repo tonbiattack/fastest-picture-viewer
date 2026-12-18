@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.tonbiattack.fastestpictureviewer.core.util.FolderKeys
 import com.tonbiattack.fastestpictureviewer.core.util.FolderSortMode
 import com.tonbiattack.fastestpictureviewer.core.util.ImageSortMode
+import com.tonbiattack.fastestpictureviewer.core.util.MediaItemIds
 import com.tonbiattack.fastestpictureviewer.core.util.NaturalSortKey
 import com.tonbiattack.fastestpictureviewer.core.util.TagNames
 import com.tonbiattack.fastestpictureviewer.data.AppDatabase
@@ -24,6 +25,7 @@ import com.tonbiattack.fastestpictureviewer.data.ImageItem
 import com.tonbiattack.fastestpictureviewer.data.MediaStoreScanner
 import com.tonbiattack.fastestpictureviewer.data.NaturalSortKeyUpdate
 import com.tonbiattack.fastestpictureviewer.data.RecentFolderEntity
+import com.tonbiattack.fastestpictureviewer.data.RecentlyRemovedImageEntity
 import com.tonbiattack.fastestpictureviewer.data.ImageReadableProbe
 import com.tonbiattack.fastestpictureviewer.data.RepresentativeImageRow
 import com.tonbiattack.fastestpictureviewer.data.SyncStateEntity
@@ -92,6 +94,7 @@ class GalleryRepositoryImpl(
     private val syncStateDao = db.syncStateDao()
     private val volumeStateDao = db.volumeSyncStateDao()
     private val favoriteDao = db.favoriteImageDao()
+    private val recentlyRemovedDao = db.recentlyRemovedImageDao()
     private val favoriteFolderDao = db.favoriteFolderDao()
     private val excludedFolderDao = db.excludedFolderDao()
     private val folderScrollPositionDao = db.folderScrollPositionDao()
@@ -746,6 +749,30 @@ class GalleryRepositoryImpl(
             val targets = itemIds.distinct()
             if (targets.isEmpty()) return@withContext 0
 
+            // ゴミ箱から復元された画像は同じ _id・同じ DATE_MODIFIED で戻るため、
+            // 通常の差分走査では見つからない。復元確認用に ID を記録しておく (Issue #206)
+            val known = targets.chunked(DELETE_CHUNK_SIZE)
+                .flatMap { chunk -> imageDao.getImagesByIds(chunk) }
+                .associateBy { it.id }
+            val removedAt = nowSeconds()
+            val tracked = targets.mapNotNull { id ->
+                val row = known[id]
+                val parsed = MediaItemIds.parse(id)
+                // 行が先に消えていた場合は ID から導く。旧形式の external は現在のボリューム名に寄せる
+                val parsedVolume = parsed?.volumeName?.let {
+                    if (it == "external") "external_primary" else it
+                }
+                val volumeName = row?.volumeName ?: parsedVolume ?: return@mapNotNull null
+                val mediaId = row?.mediaId ?: parsed?.mediaId ?: return@mapNotNull null
+                RecentlyRemovedImageEntity(
+                    itemId = id,
+                    mediaId = mediaId,
+                    volumeName = volumeName,
+                    removedAtSec = removedAt
+                )
+            }
+            if (tracked.isNotEmpty()) recentlyRemovedDao.upsertAll(tracked)
+
             var removed = 0
             targets.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
                 removed += imageDao.deleteImagesByIds(chunk)
@@ -857,6 +884,8 @@ class GalleryRepositoryImpl(
         val isEmpty = imageDao.count() == 0L
         val before = syncStateDao.get() ?: SyncStateEntity(lastSinceSec = 0L, lastFullSyncSec = 0L)
         val startSec = nowSeconds()
+        // 保持期間を過ぎた削除記録は復元確認に使わない (Issue #206)
+        recentlyRemovedDao.removeOlderThan(startSec - RECENTLY_REMOVED_TTL_SEC)
 
         // 削除反映のため、手動更新に加えて一定期間ごとに全件走査する
         val fullScanDue = (startSec - before.lastFullSyncSec) >= FULL_SCAN_INTERVAL_SEC
@@ -897,7 +926,9 @@ class GalleryRepositoryImpl(
                     "volume=$volumeName currentGen=$currentGeneration " +
                         "storedGen=${stored?.contentGeneration} kind=$scanKind"
                 )
-                if (scanKind == VolumeScanKind.SKIP) {
+                // 削除・ゴミ箱移動した画像の記録。復元されたら差分走査とは別に取り込む (Issue #206)
+                val pendingRemoved = recentlyRemovedDao.getByVolume(volumeName)
+                if (scanKind == VolumeScanKind.SKIP && pendingRemoved.isEmpty()) {
                     skippedVolumes++
                     continue
                 }
@@ -969,7 +1000,7 @@ class GalleryRepositoryImpl(
                             }
                         }
                     }
-                } else {
+                } else if (scanKind == VolumeScanKind.INCREMENTAL) {
                     // 差分走査: 新規/更新のみを upsert する (削除反映は完全走査が担う)
                     var scanCount = 0
                     scanner.scanBatched(volumeName, modifiedAfterSec) { batch ->
@@ -977,6 +1008,18 @@ class GalleryRepositoryImpl(
                         scanCount += batch.size
                     }
                     added += scanCount
+                }
+
+                // ゴミ箱から復元された画像は日時が変わらないため、記録した ID を直接問い合わせる。
+                // 走査を省略したボリュームでも、記録が残っていれば確認する (Issue #206)
+                if (pendingRemoved.isNotEmpty()) {
+                    val restored = restoreRecentlyRemoved(volumeName, pendingRemoved)
+                    if (restored != null) {
+                        added += restored.first
+                        updated += restored.second
+                    } else {
+                        Log.w("FPV-Perf", "restored image check failed")
+                    }
                 }
 
                 // 成功したボリュームだけ世代番号を更新する。失敗時は前回値のまま残し再走査させる
@@ -1065,6 +1108,53 @@ class GalleryRepositoryImpl(
             rebuildFolderSummaryCache()
         }
         return result
+    }
+
+    /**
+     * 削除・ゴミ箱移動した画像が MediaStore に戻っているか確認して取り込む (Issue #206)。
+     *
+     * ゴミ箱から復元されると同じ `_id`・同じ `DATE_MODIFIED` のまま戻るため、
+     * 日時ベースの差分走査では拾えない。記録した `_id` で直接問い合わせる。
+     * 見つかった画像は通常の取り込みと同じく upsert し、記録から外す。
+     *
+     * @return (新規件数, 更新件数)。問い合わせに失敗した場合は null (記録は次回へ残す)
+     */
+    private suspend fun restoreRecentlyRemoved(
+        volumeName: String,
+        pending: List<RecentlyRemovedImageEntity>
+    ): Pair<Int, Int>? {
+        var added = 0
+        var updated = 0
+        val foundIds = mutableSetOf<String>()
+        val querySucceeded = try {
+            scanner.scanIdsBatched(volumeName, pending.map { it.mediaId }) { batch ->
+                val existing = imageDao.getImagesByIds(batch.map { it.id })
+                val plan = PendingSyncPlanner.plan(batch, existing)
+                if (plan.upserts.isNotEmpty()) {
+                    imageDao.upsertAll(plan.upserts)
+                }
+                val existingIds = existing.mapTo(hashSetOf()) { it.id }
+                val newlyAdded = plan.upserts.count { it.id !in existingIds }
+                added += newlyAdded
+                updated += plan.upserts.size - newlyAdded
+                batch.forEach { foundIds += it.id }
+            }
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Exception) {
+            Log.w("FPV-Perf", "restored image query failed: ${t.javaClass.simpleName}")
+            false
+        }
+        if (!querySucceeded) return null
+
+        // 見つかった (復元された) 画像だけ記録を外す。
+        // まだ見つからない画像は、端末のゴミ箱に残っているかもしれないため保持する
+        val pendingIds = pending.mapTo(hashSetOf()) { it.itemId }
+        val resolved = foundIds.filter { it in pendingIds }
+        resolved.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+            recentlyRemovedDao.removeByIds(chunk)
+        }
+        return added to updated
     }
 
     /**
@@ -1244,5 +1334,11 @@ class GalleryRepositoryImpl(
 
         /** 実体読み取り検証の再実行間隔 (24 時間、Issue #77) */
         private const val VALIDATION_INTERVAL_SEC = 24L * 60L * 60L
+
+        /**
+         * 削除・ゴミ箱移動した画像の記録を残す期間 (60 日、Issue #206)。
+         * 端末のゴミ箱の保持期間は機種で異なるため、一般的な 30 日より長めに取る。
+         */
+        private const val RECENTLY_REMOVED_TTL_SEC = 60L * 24L * 60L * 60L
     }
 }

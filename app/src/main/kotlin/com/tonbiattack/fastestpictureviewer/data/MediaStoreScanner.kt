@@ -129,6 +129,36 @@ open class MediaStoreScanner(private val context: Context) {
     }
 
     /**
+     * 指定した `_id` の画像だけを [batchSize] 件ずつ [onBatch] に渡す (Issue #206)。
+     *
+     * ゴミ箱から復元された画像は、同じ `_id`・同じ `DATE_MODIFIED` のまま
+     * MediaStore に戻る。差分走査では見つからないため、削除時に記録した ID を
+     * 直接問い合わせて復元を検出する。
+     *
+     * @return すべての問い合わせでカーソルを開けたら true。開けなかった場合は false
+     */
+    open suspend fun scanIdsBatched(
+        volumeName: String,
+        mediaIds: Collection<Long>,
+        batchSize: Int = DEFAULT_BATCH_SIZE,
+        onBatch: suspend (List<ImageItem>) -> Unit
+    ): Boolean {
+        require(batchSize > 0) { "batchSize must be positive" }
+        for (chunk in mediaIds.distinct().chunked(ID_QUERY_CHUNK_SIZE)) {
+            val placeholders = chunk.joinToString(",") { "?" }
+            val ok = queryBatched(
+                volumeName = volumeName,
+                selection = "${MediaStore.MediaColumns._ID} IN ($placeholders)",
+                selectionArgs = chunk.map { it.toString() }.toTypedArray(),
+                batchSize = batchSize,
+                onBatch = onBatch
+            )
+            if (!ok) return false
+        }
+        return true
+    }
+
+    /**
      * 1 つのカーソルを開き、[batchSize] 件ずつ [onBatch] に渡す共通処理。
      *
      * @return カーソルを開けたら true。開けなかった (null) 場合は false
@@ -216,6 +246,9 @@ open class MediaStoreScanner(private val context: Context) {
     companion object {
         /** 1 バッチあたりの件数。350,000 件でもメモリに全件載せない */
         const val DEFAULT_BATCH_SIZE = 500
+
+        /** IN 句に並べる ID の上限。SQLite の変数上限 (999) を超えないようにする */
+        private const val ID_QUERY_CHUNK_SIZE = 500
     }
 }
 

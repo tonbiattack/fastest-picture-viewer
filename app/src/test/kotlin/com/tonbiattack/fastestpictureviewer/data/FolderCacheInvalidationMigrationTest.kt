@@ -33,7 +33,10 @@ class FolderCacheInvalidationMigrationTest {
                 it.version = 10
             }
             val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(AppDatabase.MIGRATION_10_11)
+                .addMigrations(
+                    AppDatabase.MIGRATION_10_11,
+                    AppDatabase.MIGRATION_11_12
+                )
                 .build()
             try {
                 assertEquals("v:A/", migrated.favoriteFolderDao().getAll().single().folderKey)
