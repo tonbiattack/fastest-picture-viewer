@@ -20,7 +20,7 @@ Pictobi
 Fast, offline photo viewer for huge libraries. Browse by folder, instantly.
 ```
 
-文字数: 74
+文字数: 75
 
 ### 代替案
 
@@ -28,7 +28,7 @@ Fast, offline photo viewer for huge libraries. Browse by folder, instantly.
 Browse thousands of photos by folder, without the wait. Offline and ad-free.
 ```
 
-文字数: 74
+文字数: 76
 
 ## 3. Full description (4000 characters max)
 
@@ -42,12 +42,12 @@ Photo information is cached inside the app and shown immediately on launch. A li
 Your photos are never copied, moved, or edited.
 
 ■ Measured speed
-Measured on an OPPO Reno 13 A (Android 16, about 360,000 photos) on 2026-12-13:
+Measured with Pictobi 0.8.2 on an OPPO Reno 13 A (Android 16, about 360,000 photos) on 2026-12-13:
 - Time until the folder list settles after launch: 1.3 s (median)
 - Time to the first screen: 0.42 s (median)
 - Time until an opened photo settles: 0.57 s (median)
 - Memory use: about 107 MB
-- App size: 4.5 MB
+- App size: 4.5 MB (at measurement time)
 The measurement method, and a comparison against other gallery apps on the same device, are published in the project's benchmark docs.
 
 ■ Find folders, not scroll
@@ -59,6 +59,9 @@ Attach tags to folders and filter by them. Combine several tags with AND / OR. Y
 ■ Order that matches how you think
 Sort images by name (natural order: 1, 2, 10), newest first, or oldest first. A folder can have its own order while everything else follows the global setting — handy when one folder is best seen in date order.
 
+■ Fast browsing
+Pull down at the top of an image list and keep pulling to refresh just that folder. Pull down on a photo to close the viewer. Scroll positions are preserved in favorites and filtered lists too.
+
 ■ Slide show
 Play a folder automatically at 1, 2, 3, 5, 10, 15, or 30 second intervals. Pause, step forward and back, or end the show at any time. The chosen interval is remembered.
 
@@ -67,6 +70,9 @@ The list and your viewing position survive going back, switching apps, and Andro
 
 ■ Backup your settings
 Export tags, favorites, excluded folders, and display settings to a JSON file and restore them later. Photos themselves are not included, because they can be regenerated.
+
+■ Move to trash, never delete outright
+On Android 11 and later, photos can be moved to the device's trash only when you choose it and approve Android's confirmation dialog. The app never bypasses that dialog and never deletes photos permanently. If your device offers a trash, you may be able to restore them from its Files or Gallery app; restored photos return to Pictobi on the next automatic sync. Favorites and tags attached to a trashed photo are removed from the app.
 
 ■ Private by design
 No network access at all — Pictobi does not request the internet permission. No ads, no analytics SDKs, no accounts. Photos and viewing history never leave your device.
@@ -81,7 +87,7 @@ Photo access is used only to read your images. Nothing is deleted outright: phot
 Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microSD card.
 ```
 
-文字数: おおよそ 3,090（4000 以内）
+文字数: 3,972（4000 以内）
 計測値は [性能計測](benchmark.md) の「10. 他社ギャラリーアプリとの比較」に合わせて更新する。
 
 ## 4. Screenshots (English UI)
@@ -104,7 +110,9 @@ Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microS
 3. `python -X utf8 scripts/make-store-screenshots-en.py` で 1200x1920 に整える
 4. 生成物は `store/screenshots-en/` に上書きされる
 
-## 5. Release notes (first release)
+## 5. Release notes
+
+### First release
 
 ```
 First release.
@@ -115,6 +123,18 @@ First release.
 - Slide show with 1-30 second intervals
 - Backup and restore of tags, favorites, and settings
 - Japanese and English UI
+```
+
+### v0.15.3 (updates since the 0.8.2 build under initial review)
+
+```
+What's new in 0.15.3 (since 0.8.2)
+- Moved photos to the device's trash instead of deleting them outright
+- Pull down at the top of an image list to refresh just that folder
+- Pull down on a photo to close the viewer; jump back to the top of lists
+- Keep scroll position in favorites and filtered lists
+- Photos restored from the trash now return on automatic sync
+- Bug fixes, including a crash after refreshing a folder
 ```
 
 ## 6. Data safety (English wording)
