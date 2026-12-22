@@ -72,7 +72,7 @@ The list and your viewing position survive going back, switching apps, and Andro
 Export tags, favorites, excluded folders, and display settings to a JSON file and restore them later. Photos themselves are not included, because they can be regenerated.
 
 ■ Move to trash, never delete outright
-On Android 11 and later, photos can be moved to the device's trash only when you choose it and approve Android's confirmation dialog. The app never bypasses that dialog and never deletes photos permanently. If your device offers a trash, you may be able to restore them from its Files or Gallery app; restored photos return to Pictobi on the next automatic sync. Favorites and tags attached to a trashed photo are removed from the app.
+On Android 11 and later, photos can be moved to the device's trash only when you choose it and approve Android's confirmation dialog. From the folder list, select several folders to move all their photos to the trash at once. The app never bypasses that dialog and never deletes photos permanently. If your device offers a trash, you may be able to restore them from its Files or Gallery app; restored photos return to Pictobi on the next automatic sync. Favorites and tags on a trashed photo are removed.
 
 ■ Private by design
 No network access at all — Pictobi does not request the internet permission. No ads, no analytics SDKs, no accounts. Photos and viewing history never leave your device.
@@ -81,13 +81,13 @@ No network access at all — Pictobi does not request the internet permission. N
 Video playback, photo editing, and cloud sync are out of scope. Pictobi is a viewer for photos already on your device.
 
 ■ Permissions
-Photo access is used only to read your images. Nothing is deleted outright: photos are moved to the device's trash only when you ask for it and approve Android's dialog, and you can restore them from the trash if your device has one. On Android 14 and later you can grant access to selected photos only; Pictobi will show those.
+Photo access is used only to read your images. Nothing is deleted outright: photos are moved to the device's trash only when you ask for it and approve Android's dialog. On Android 14 and later you can grant access to selected photos only; Pictobi will show those.
 
 ■ Requirements
 Android 10 or later. Optimized for and tested on an OPPO Reno 13 A with a microSD card.
 ```
 
-文字数: 3,972（4000 以内）
+文字数: 3,978（4000 以内）
 計測値は [性能計測](benchmark.md) の「10. 他社ギャラリーアプリとの比較」に合わせて更新する。
 
 ## 4. Screenshots (English UI)
@@ -123,6 +123,15 @@ First release.
 - Slide show with 1-30 second intervals
 - Backup and restore of tags, favorites, and settings
 - Japanese and English UI
+```
+
+### v0.16.0
+
+```
+What's new in 0.16.0
+- Select multiple folders in the folder list and move all their photos to the trash at once
+- Keep the photo count readable on folder cards when space is tight
+- Bug fixes
 ```
 
 ### v0.15.3 (updates since the 0.8.2 build under initial review)

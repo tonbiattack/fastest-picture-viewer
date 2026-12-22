@@ -8,6 +8,7 @@ AAB・掲載文・画像素材・プライバシーポリシー・Play Console �
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import re
 import shutil
@@ -135,21 +136,38 @@ def make_readme(
     run_text = (
         f"（run {run_id}）" if run_id else ""
     )
+    today = datetime.date.today().isoformat()
+    en_full_len = len(
+        (output_dir / "listing" / "en-US" / "full-description.txt")
+        .read_text(encoding="utf-8")
+        .rstrip("\n")
+    )
     return f"""# Pictobi Google Play 送付用パッケージ v{version}
 
-2026-12-18 作成。宛先: Muse（Google Play Console 作業担当） / オーナー。
+{today} 作成。宛先: Muse（Google Play Console 作業担当） / オーナー。
 作成元コミット: `{source_commit}`
 
 ## このパッケージについて
 
 Pictobi を Google Play に公開するための素材一式です。AAB は署名済みです。
-**再署名・再ビルドはしないでください。**
+**再署名・再ビルドはしないでください。** このパッケージの AAB をそのまま使います。
 
 - パッケージ名: `com.tonbiattack.fastestpictureviewer`
 - バージョン: `{version}` / `versionCode {version_code}`
 - 前回 Play にアップロード済み: `0.8.2` (versionCode 802)、クローズドテスト (alpha)、2026-12-11
+- 0.15.3 は Play にアップロードしていない。今回の 0.16.0 が最新
 - 既定の掲載言語: 英語 (en-US)。日本語 (ja-JP) は追加言語
 - 無料・広告なし・アプリ内課金なし・通信なし
+
+## 最初にやること
+
+1. `aab/Pictobi-{version}.aab` をクローズドテスト (alpha) の新しいリリースへアップロードする。
+2. `versionCode {version_code}` が Console に表示されることを確認する。
+3. リリースノート（en-US / ja-JP）を貼る。
+4. ストアの掲載情報を `listing/` の文面へ更新する。
+5. データセーフティ・権限の用途・レーティング・対象年齢を `console/play-console-inputs.md` どおりに確認する。
+6. **連絡先メールはオーナーに確認する。** 未設定のまま審査に出さない。
+7. オーナーの最終確認後に審査へ送信する。
 
 ## フォルダ構成
 
@@ -166,6 +184,11 @@ Pictobi を Google Play に公開するための素材一式です。AAB は署�
 | `console/play-console-inputs.md` | データセーフティ・権限・レーティング等の入力メモ |
 | `SHA256SUMS.txt` | 同梱ファイルの SHA-256 |
 
+## 今回の更新内容
+
+`listing/en-US/release-notes.txt` と `listing/ja-JP/release-notes.txt` に書いたとおり。
+主な追加は、フォルダ一覧で複数のフォルダを選び、中の写真をまとめてゴミ箱へ移せること。
+
 ## Play Console での手順
 
 1. 既存アプリ Pictobi を開く。
@@ -180,24 +203,24 @@ Pictobi を Google Play に公開するための素材一式です。AAB は署�
    `https://tonbiattack.github.io/fastest-picture-viewer/privacy.html`（変わらず）。
 8. データセーフティ・写真権限の用途・コンテンツレーティング・対象年齢は
    `console/play-console-inputs.md` のとおり入力する。
-9. **連絡先メールは未設定**です。オーナーに確認して Play Console に入力してください。
+9. **連絡先メールは未設定**。オーナーに確認して Play Console に入力する。
 10. オーナーの最終確認後に審査へ送信する。今回、Play Console へのアップロードと
-    審査提出はまだ行っていません。
+    審査提出はまだ行っていない。
 
 ## 注意
 
 - AAB の SHA-256: `{sha256(aab_path)}`
 - AAB は GitHub Actions の `Play AAB` ワークフロー{run_text}で生成し、
-  署名証明書を `console/signing-policy.md` の想定 SHA-256 と照合済みです。
-- versionCode {version_code} は前回の 802 より大きい値を選んでいます。同じ versionCode は
-  再アップロードできません。
-- スクリーンショットは 2026-11-20 撮影の合成画像で、実在の人物・個人写真は含みません。
-  0.15.3 で追加したゴミ箱の画面は写っていません。
-- 英語の詳しい説明は 3,972 文字（上限 4,000）です。編集すると上限を超えやすいので注意してください。
-- データセーフティの「収集・共有なし」は、`INTERNET` 権限と解析 SDK がないことに基づきます。
-  依存ライブラリを追加した場合は回答が変わります。
+  署名証明書を `console/signing-policy.md` の想定 SHA-256 と照合済み。
+- versionCode {version_code} は前回の 802 より大きい。同じ versionCode は
+  再アップロードできない。
+- スクリーンショットは 2026-11-20 撮影の合成画像で、実在の人物・個人写真は含まない。
+  v0.16.0 で追加した複数フォルダ選択の画面は写っていない（差し替えは必須ではない）。
+- 英語の詳しい説明は {en_full_len:,} 文字（上限 4,000）。編集すると上限を超えやすいので注意する。
+- データセーフティの「収集・共有なし」は、`INTERNET` 権限と解析 SDK がないことに基づく。
+  依存ライブラリを追加した場合は回答が変わる。
 - プライバシーポリシーの公開ページは、`public/privacy.html` を main に反映すると
-  GitHub Pages のワークフローで自動更新されます。
+  GitHub Pages のワークフローで自動更新される。
 """
 
 
