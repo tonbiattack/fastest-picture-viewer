@@ -72,6 +72,17 @@ If the SD card is removed, this will not run.</item>
         <item quantity="other">Move all %1$d photos in \"%2$s\" to the device\'s trash?</item>
     </plurals>
     <string name="folder_trash_note">If your device has a trash, you can restore them from there while they are kept. Favorites and tags on them are removed from this app. How many days they stay depends on your device, so we can\'t guarantee it.</string>
+    <!-- Moving images from multiple folders to the trash (Issue #213) -->
+    <string name="folder_select_action">Select folders</string>
+    <string name="folder_bulk_trash_title">Move images in selected folders to trash</string>
+    <string name="folder_bulk_trash_summary">Selected: %1$d / total: %2$d</string>
+    <string name="folder_bulk_trash_select_all">Select all</string>
+    <string name="folder_bulk_trash_clear_all">Clear selection</string>
+    <string name="folder_bulk_trash_action">Move to trash (%1$d)</string>
+    <plurals name="folder_bulk_trash_message">
+        <item quantity="one">Move %2$d photo from the selected folders (%1$d) to the device\'s trash?</item>
+        <item quantity="other">Move %2$d photos from the selected folders (%1$d) to the device\'s trash?</item>
+    </plurals>
     <string name="folder_selection_summary">Selected: %1$d / in results: %2$d</string>
     <plurals name="folder_bulk_tag_selected">
         <item quantity="one">Apply tags to %1$d selected folder</item>

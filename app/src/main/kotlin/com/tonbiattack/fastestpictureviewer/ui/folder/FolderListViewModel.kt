@@ -791,6 +791,14 @@ class FolderListViewModel(
     val folderTrashTarget: StateFlow<FolderUiModel?> = _folderTrashTarget.asStateFlow()
 
     /**
+     * 複数フォルダをまとめてゴミ箱へ移すときの確認対象 (Issue #213)。
+     *
+     * 空なら確認ダイアログを出さない。フォルダ自体は消さず、中の画像だけを対象にする。
+     */
+    private val _bulkTrashTargets = MutableStateFlow<List<FolderUiModel>>(emptyList())
+    val bulkTrashTargets: StateFlow<List<FolderUiModel>> = _bulkTrashTargets.asStateFlow()
+
+    /**
      * 承認待ちの対象を 1 回分ずつ取り出すキュー。
      * 枚数が多いフォルダでも、OS の確認ダイアログを分けて出せるようにする。
      */
@@ -828,6 +836,29 @@ class FolderListViewModel(
     }
 
     /**
+     * 複数フォルダの画像をまとめてゴミ箱へ移す確認ダイアログを開く (Issue #213)。
+     *
+     * 画像が 1 枚も無いフォルダは対象から外す。フォルダそのものは削除しない。
+     */
+    fun requestTrashFolders(folders: List<FolderUiModel>) {
+        if (!trashSupported()) {
+            lastTrashMessage.value = UserMessage.Text(R.string.trash_unsupported)
+            return
+        }
+        val targets = folders.filter { it.imageCount > 0 }
+        if (targets.isEmpty()) {
+            lastTrashMessage.value = UserMessage.Text(R.string.trash_no_target)
+            return
+        }
+        _bulkTrashTargets.value = targets
+    }
+
+    /** 複数フォルダの確認ダイアログを閉じる */
+    fun cancelTrashFolders() {
+        _bulkTrashTargets.value = emptyList()
+    }
+
+    /**
      * 確認ダイアログで「ゴミ箱へ移動」が押されたとき。
      * フォルダ内の画像を読み出し、最初の承認要求を作る。
      */
@@ -837,15 +868,41 @@ class FolderListViewModel(
         viewModelScope.launch {
             val images = runCatching { repository.observeImages(folder.folderKey).first() }
                 .getOrDefault(emptyList())
-            val uris = images.map { it.id }
-            if (uris.isEmpty()) {
-                lastTrashMessage.value = UserMessage.Text(R.string.trash_no_target)
-                return@launch
-            }
-            trashQueue = ImageTrashQueue(uris)
-            trashedCount = 0
-            emitNextTrashBatch()
+            startTrash(images.map { it.id })
         }
+    }
+
+    /**
+     * 選択した複数フォルダの画像をまとめてゴミ箱へ移す (Issue #213)。
+     *
+     * フォルダごとに画像を読み出し、同じ画像が重複しないよう ID でまとめる。
+     * OS の確認ダイアログは [emitNextTrashBatch] が 500 件ずつ分割して出す。
+     */
+    fun confirmTrashFolders() {
+        val folders = _bulkTrashTargets.value
+        _bulkTrashTargets.value = emptyList()
+        if (folders.isEmpty()) return
+        viewModelScope.launch {
+            val uris = folders
+                .flatMap { folder ->
+                    runCatching { repository.observeImages(folder.folderKey).first() }
+                        .getOrDefault(emptyList())
+                        .map { it.id }
+                }
+                .distinct()
+            startTrash(uris)
+        }
+    }
+
+    /** ゴミ箱移動のキューを開始する。対象が無ければ案内だけ出す */
+    private fun startTrash(uris: List<String>) {
+        if (uris.isEmpty()) {
+            lastTrashMessage.value = UserMessage.Text(R.string.trash_no_target)
+            return
+        }
+        trashQueue = ImageTrashQueue(uris)
+        trashedCount = 0
+        emitNextTrashBatch()
     }
 
     /** 次の 1 回分を画面へ渡す。残りが無ければ結果をまとめる */
