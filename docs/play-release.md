@@ -24,6 +24,7 @@ Pictobi を Google Play で公開するための手順 (Issue #121)。
 | 項目 | 場所 | 状態 |
 | --- | --- | --- |
 | AAB ビルドスクリプト | `scripts/build-aab.ps1` | 作成済み・署名検証まで動作確認 |
+| Play 送付用パッケージ作成 | `scripts/make-play-store-package.py` | 作成済み（AAB・掲載文・画像・入力メモを 1 つにまとめる） |
 | ストアアイコン (512x512) | `store/icon-512.png` | 生成済み |
 | フィーチャーグラフィック (1024x500) | `store/feature-graphic-1024x500.png` | 生成済み |
 | スクリーンショット (1200x1920 × 4) | `store/screenshots/` | 撮影済み（合成画像のみ） |
@@ -242,9 +243,14 @@ powershell -ExecutionPolicy Bypass -File scripts\build-aab.ps1
 クローズド テストのテスターは 12 人以上が参加済み（初回起動 12 台）。
 本番公開の前提条件（クローズドテストの期間・人数）は Play Console の案内で確認する。
 
-v0.15.3（versionCode 1503）の署名済み AAB は 2026-12-18 に GitHub Actions の
-`Play AAB` ワークフロー（run 50227444959、artifact `pictobi-aab`）で生成した。
-Play Console へのアップロードはまだ行っていない。
+v0.16.0（versionCode 1600）の署名済み AAB は 2026-12-22 に GitHub Actions の
+`Play AAB` ワークフロー（run 51021408712、artifact `pictobi-aab`）で生成した。
+Play Console へのアップロードはまだ行っていない。0.15.3（1503）はアップロードしないまま
+0.16.0 に置き換えた。
+
+Muse / オーナーへ渡す送付用パッケージは `dist/Pictobi-GooglePlay-v0.16.0/` と
+`dist/Pictobi-GooglePlay-v0.16.0.zip`。AAB・掲載文・画像・プライバシーポリシー・
+Console 入力メモ・手順書が入っている。`scripts/make-play-store-package.py` で再生成できる。
 
 ### ロールバック
 
@@ -281,6 +287,7 @@ Play は一度公開したバージョンを取り下げられない。
 - [ ] リリース署名済み APK を実機へ入れての動作確認
       （debug 署名と衝突するため、未実施）
 - [ ] Play への自動アップロード（`PLAY_SERVICE_ACCOUNT_JSON` 未登録のため未検証）
-- [x] v0.15.3（1503）の署名済み AAB を GitHub Actions で生成・署名検証（2026-12-18）
-- [x] ストア掲載文とプライバシーポリシーを v0.15.3 の内容に更新（2026-12-18）
-- [ ] Play Console の掲載情報・データセーフティ・リリースノートへ v0.15.3 の文面を反映（オーナー / Muse）
+- [x] v0.16.0（1600）の署名済み AAB を GitHub Actions で生成・署名検証（2026-12-22）
+- [x] ストア掲載文とプライバシーポリシーを v0.16.0 の内容に更新（2026-12-22）
+- [x] Muse / オーナー向けの Play 送付用パッケージを作成（2026-12-22）
+- [ ] Play Console の掲載情報・データセーフティ・リリースノートへ v0.16.0 の文面を反映（オーナー / Muse）
