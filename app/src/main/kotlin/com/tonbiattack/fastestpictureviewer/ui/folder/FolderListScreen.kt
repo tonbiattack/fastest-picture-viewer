@@ -103,6 +103,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -129,6 +130,15 @@ import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.tonbiattack.fastestpictureviewer.core.ui.text
+
+/** フォルダ一覧の複数選択を何のために使うか */
+private enum class FolderSelectionPurpose {
+    /** 検索結果へのタグ一括付与 (Issue #46) */
+    TAGS,
+
+    /** 選択した複数フォルダの画像をゴミ箱へ移す (Issue #213) */
+    TRASH
+}
 
 /**
  * フォルダ一覧画面。
@@ -211,6 +221,8 @@ fun FolderListScreen(
     // 検索結果から複数フォルダを選んで一括付与するモード (Issue #46)
     var selectionMode by remember { mutableStateOf(false) }
     var selectedKeys by remember { mutableStateOf(emptySet<String>()) }
+    // 選択モードの目的。タグ一括付与と、複数フォルダのゴミ箱移動で操作バーを切り替える (Issue #213)
+    var selectionPurpose by remember { mutableStateOf(FolderSelectionPurpose.TAGS) }
     // 見つからない画像の整理の確認ダイアログ (Issue #80)
     var showCleanupDialog by remember { mutableStateOf(false) }
 
@@ -224,6 +236,7 @@ fun FolderListScreen(
         viewModel.onTrashResult(result.resultCode == Activity.RESULT_OK)
     }
     val folderTrashTarget by viewModel.folderTrashTarget.collectAsStateWithLifecycle()
+    val bulkTrashTargets by viewModel.bulkTrashTargets.collectAsStateWithLifecycle()
     val trashRequestUris by viewModel.trashRequestUris.collectAsStateWithLifecycle()
     val lastTrashMessage by viewModel.lastTrashMessage.collectAsStateWithLifecycle()
     // 非対応の古い OS ではメニュー項目を出さない
@@ -258,6 +271,7 @@ fun FolderListScreen(
         if (!state.isSearching) {
             selectionMode = false
             selectedKeys = emptySet()
+            selectionPurpose = FolderSelectionPurpose.TAGS
         }
     }
 
@@ -389,6 +403,22 @@ fun FolderListScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.folder_title)) },
                     actions = {
+                        // 複数フォルダを選んでまとめてゴミ箱へ移す入口 (Issue #213)。
+                        // 選択中は操作バー側で解除できるため、ここでは出さない
+                        if (!selectionMode && state.folders.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    selectionMode = true
+                                    selectionPurpose = FolderSelectionPurpose.TRASH
+                                    selectedKeys = emptySet()
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Filled.CheckCircle,
+                                    contentDescription = stringResource(R.string.folder_select_action)
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 if (searchActive || state.isSearching) {
@@ -518,30 +548,63 @@ fun FolderListScreen(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
-                // 検索中の一括付与操作。対象件数を常に見えるようにして誤操作を防ぐ (Issue #46)
+                // 選択モードの操作バー。目的（タグ付与 / ゴミ箱移動）で内容を切り替える
+                // 対象件数を常に見えるようにして誤操作を防ぐ (Issue #46, #213)
+                val allVisibleSelected =
+                    state.folders.isNotEmpty() && state.folders.all { it.folderKey in selectedKeys }
                 if (selectionMode) {
-                    BulkAssignBar(
-                        selectedCount = selectedKeys.size,
-                        resultCount = state.folders.size,
-                        onAssignSelected = {
-                            val targets = state.folders
-                                .map { it.folderKey }
-                                .filter { it in selectedKeys }
-                            if (targets.isNotEmpty()) bulkAssignTargets = targets
-                        },
-                        onAssignAll = {
-                            val targets = state.folders.map { it.folderKey }
-                            if (targets.isNotEmpty()) bulkAssignTargets = targets
-                        },
-                        onCancel = {
-                            selectionMode = false
-                            selectedKeys = emptySet()
-                        }
-                    )
+                    when (selectionPurpose) {
+                        FolderSelectionPurpose.TAGS -> BulkAssignBar(
+                            selectedCount = selectedKeys.size,
+                            resultCount = state.folders.size,
+                            onAssignSelected = {
+                                val targets = state.folders
+                                    .map { it.folderKey }
+                                    .filter { it in selectedKeys }
+                                if (targets.isNotEmpty()) bulkAssignTargets = targets
+                            },
+                            onAssignAll = {
+                                val targets = state.folders.map { it.folderKey }
+                                if (targets.isNotEmpty()) bulkAssignTargets = targets
+                            },
+                            onCancel = {
+                                selectionMode = false
+                                selectedKeys = emptySet()
+                            }
+                        )
+
+                        FolderSelectionPurpose.TRASH -> FolderTrashSelectionBar(
+                            selectedCount = selectedKeys.size,
+                            totalCount = state.folders.size,
+                            allSelected = allVisibleSelected,
+                            onToggleAll = {
+                                selectedKeys = if (allVisibleSelected) {
+                                    emptySet()
+                                } else {
+                                    state.folders.mapTo(hashSetOf()) { it.folderKey }
+                                }
+                            },
+                            onTrashSelected = {
+                                val targets = state.folders.filter { it.folderKey in selectedKeys }
+                                if (targets.isNotEmpty()) {
+                                    viewModel.requestTrashFolders(targets)
+                                    // 確認ダイアログを出したら選択モードを終える。
+                                    // キャンセル時は何も移らないので、選択を残す必要はない
+                                    selectionMode = false
+                                    selectedKeys = emptySet()
+                                }
+                            },
+                            onCancel = {
+                                selectionMode = false
+                                selectedKeys = emptySet()
+                            }
+                        )
+                    }
                 } else if (state.isSearching) {
                     TextButton(
                         onClick = {
                             selectionMode = true
+                            selectionPurpose = FolderSelectionPurpose.TAGS
                             selectedKeys = emptySet()
                         },
                         modifier = Modifier.padding(horizontal = 8.dp)
@@ -789,6 +852,51 @@ fun FolderListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.cancelTrashFolder() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // 複数フォルダをまとめてゴミ箱へ移す前の確認 (Issue #213)。
+    // フォルダ自体は消さず、選択したフォルダ内の画像だけを対象にする
+    if (bulkTrashTargets.isNotEmpty()) {
+        val folderCount = bulkTrashTargets.size
+        val imageCount = bulkTrashTargets
+            .sumOf { it.imageCount }
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelTrashFolders() },
+            title = { Text(stringResource(R.string.folder_bulk_trash_title)) },
+            text = {
+                Column {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.folder_bulk_trash_message,
+                            imageCount,
+                            folderCount,
+                            imageCount
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.folder_trash_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmTrashFolders() }) {
+                    Text(
+                        stringResource(R.string.common_move_to_trash),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelTrashFolders() }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -1226,22 +1334,25 @@ private fun FolderGridCell(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        // 枚数は日付より優先して表示する。列数が多くカード幅が狭いときでも
+                        // 枚数が隠れないよう、日付側を残り幅に収める (Issue #213)
                         Text(
                             text = pluralStringResource(R.plurals.common_image_count, folder.imageCount.toInt(), folder.imageCount.toInt()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            // 英語は「12 photos」のように長く、狭い画面で日時と重なるため枚数側を縮める
-                            modifier = Modifier.weight(1f, fill = false)
+                            softWrap = false
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = formatShortDate(folder.latestModifiedSec),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     if (folder.tags.isNotEmpty()) {
@@ -1407,6 +1518,66 @@ private fun BulkAssignBar(
                     enabled = resultCount > 0,
                     onClick = onAssignAll
                 ) { Text(stringResource(R.string.folder_bulk_tag_all, resultCount)) }
+            }
+        }
+    }
+}
+
+/**
+ * 複数フォルダを選んでゴミ箱へ移す操作バー (Issue #213)。
+ *
+ * 何件選んでいるかと、選択・解除の結果を常に見えるようにする。
+ */
+@Composable
+private fun FolderTrashSelectionBar(
+    selectedCount: Int,
+    totalCount: Int,
+    allSelected: Boolean,
+    onToggleAll: () -> Unit,
+    onTrashSelected: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    stringResource(
+                        R.string.folder_bulk_trash_summary,
+                        selectedCount,
+                        totalCount
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onToggleAll) {
+                    Text(
+                        stringResource(
+                            if (allSelected) {
+                                R.string.folder_bulk_trash_clear_all
+                            } else {
+                                R.string.folder_bulk_trash_select_all
+                            }
+                        )
+                    )
+                }
+                TextButton(
+                    enabled = selectedCount > 0,
+                    onClick = onTrashSelected
+                ) {
+                    Text(
+                        stringResource(R.string.folder_bulk_trash_action, selectedCount),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

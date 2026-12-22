@@ -142,7 +142,11 @@ class FolderListViewModelTest {
         override fun observeImages(
             folderKey: String,
             sortMode: ImageSortMode
-        ): Flow<List<ImageItem>> = MutableStateFlow(imagesForFolder)
+        ): Flow<List<ImageItem>> = MutableStateFlow(
+            // 複数フォルダのテストではフォルダキーごとの画像を返す (Issue #213)。
+            // 未設定なら従来どおり [imagesForFolder] を使う
+            imagesByFolder[folderKey] ?: imagesForFolder
+        )
 
         override suspend fun sync(mode: SyncMode, canDelete: Boolean): SyncResult =
             SyncResult(0, 0, 0, emptyList())
@@ -155,6 +159,9 @@ class FolderListViewModelTest {
 
         /** [observeImages] が返す固定の画像一覧 */
         var imagesForFolder: List<ImageItem> = emptyList()
+
+        /** フォルダキーごとの画像一覧。複数フォルダのゴミ箱移動テスト用 (Issue #213) */
+        var imagesByFolder: Map<String, List<ImageItem>> = emptyMap()
 
         /** 削除対象として報告された ID */
         val forgottenIds = mutableListOf<String>()
@@ -1329,6 +1336,78 @@ class FolderListViewModelTest {
         vm.requestTrashFolder(folder)
 
         assertNull("非対応なのに確認対象が立っている", vm.folderTrashTarget.value)
+        val message = vm.lastTrashMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.trash_unsupported, (message as UserMessage.Text).resId)
+    }
+
+    // ---- 複数フォルダのゴミ箱移動 (Issue #213) ----
+
+    @Test
+    fun `複数フォルダの削除を要求すると画像のあるフォルダだけ確認対象になる`() = runTest {
+        val vm = deletionViewModel(FakeRepository())
+        val aKey = FolderKeys.create("v", "Pictures/a/")
+        val bKey = FolderKeys.create("v", "Pictures/b/")
+        val a = folderUi(aKey, "a").copy(imageCount = 2L)
+        val b = folderUi(bKey, "b").copy(imageCount = 0L)
+
+        vm.requestTrashFolders(listOf(a, b))
+
+        assertEquals(listOf(a), vm.bulkTrashTargets.value)
+
+        vm.cancelTrashFolders()
+        assertTrue("取り消しても対象が残っている", vm.bulkTrashTargets.value.isEmpty())
+    }
+
+    @Test
+    fun `複数フォルダの削除を確認すると全フォルダの画像がまとめて渡る`() = runTest {
+        val repo = FakeRepository()
+        val aKey = FolderKeys.create("v", "Pictures/a/")
+        val bKey = FolderKeys.create("v", "Pictures/b/")
+        repo.imagesByFolder = mapOf(
+            aKey to folderImages(2),
+            bKey to folderImages(1).map { it.copy(id = "b0", folderKey = bKey) }
+        )
+        val vm = deletionViewModel(repo)
+        val a = folderUi(aKey, "a").copy(imageCount = 2L)
+        val b = folderUi(bKey, "b").copy(imageCount = 1L)
+
+        vm.requestTrashFolders(listOf(a, b))
+        vm.confirmTrashFolders()
+        advanceUntilIdle()
+
+        assertEquals(listOf("id0", "id1", "b0"), vm.trashRequestUris.value)
+        assertTrue("確認対象が残っている", vm.bulkTrashTargets.value.isEmpty())
+    }
+
+    @Test
+    fun `複数フォルダに画像が無ければ削除を要求しない`() = runTest {
+        val vm = deletionViewModel(FakeRepository())
+        val aKey = FolderKeys.create("v", "Pictures/a/")
+        val a = folderUi(aKey, "a").copy(imageCount = 0L)
+
+        vm.requestTrashFolders(listOf(a))
+
+        assertTrue("空フォルダなのに確認対象が立った", vm.bulkTrashTargets.value.isEmpty())
+        val message = vm.lastTrashMessage.value
+        assertTrue(message is UserMessage.Text)
+        assertEquals(R.string.trash_no_target, (message as UserMessage.Text).resId)
+    }
+
+    @Test
+    fun `複数フォルダの削除でも非対応のOSでは確認を出さない`() = runTest {
+        val vm = FolderListViewModel(
+            FakeRepository(),
+            FakeViewSettings(),
+            FakeLastViewedStore(),
+            trashSupported = { false }
+        )
+        val aKey = FolderKeys.create("v", "Pictures/a/")
+        val a = folderUi(aKey, "a").copy(imageCount = 2L)
+
+        vm.requestTrashFolders(listOf(a))
+
+        assertTrue("非対応なのに確認対象が立っている", vm.bulkTrashTargets.value.isEmpty())
         val message = vm.lastTrashMessage.value
         assertTrue(message is UserMessage.Text)
         assertEquals(R.string.trash_unsupported, (message as UserMessage.Text).resId)
