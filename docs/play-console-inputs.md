@@ -1,4 +1,4 @@
-# Play Console 入力メモ (v0.16.0 / versionCode 1600)
+# Play Console 入力メモ (v0.16.1 / versionCode 1601)
 
 Google Play Console でそのまま入力・確認するための回答集 (Issue #121)。
 実装と違う回答をしないこと。依存や権限を変えたら必ず見直す。
@@ -97,11 +97,11 @@ Android confirmation dialog.
 
 | 項目 | 内容 |
 | --- | --- |
-| バージョン | 0.16.0 |
-| versionCode | 1600 |
-| 0.15.3 の扱い | Play には未アップロード。v0.16.0 が最新 |
-| AAB | 署名済み。GitHub Actions の `Play AAB` ワークフロー (run 51021408712) で生成 |
-| AAB の SHA-256 | `DCBC35C4948E655766C03DD83D6C42C233A0445D0983D149C202592CE13179B3` |
+| バージョン | 0.16.1 |
+| versionCode | 1601 |
+| 0.15.3 / 0.16.0 の扱い | Play には未アップロード。v0.16.1 が最新 |
+| AAB | 署名済み。GitHub Actions の `Play AAB` ワークフロー (run 51269782381) で生成 |
+| AAB の SHA-256 | `C0512C7A3FF3474ABAEFC4BE3B863B7050CEDD12EDA83DDE5F7908E4527903FB` |
 | 前回のアップロード | 0.8.2 (versionCode 802) をクローズドテスト (alpha) へ 2026-12-11 にアップロード |
 | アップロード先の候補 | クローズドテスト (alpha)。テスト参加者と配布リンクを維持する |
 | ステータス | オーナーが内容を確認してから審査へ送信する |
@@ -109,7 +109,7 @@ Android confirmation dialog.
 ## 7. アップロード後の確認
 
 - [ ] Google Play のリリースノートと掲載文が、送付用パッケージの `listing/` の内容と一致している
-- [ ] `versionCode 1600` が Play Console に表示される
+- [ ] `versionCode 1601` が Play Console に表示される
 - [ ] プライバシーポリシー URL が開く
 - [ ] 内部テスト / クローズドテストのリンクから実機へインストールできる
 - [ ] 起動・フォルダ一覧・画像表示・ゴミ箱への移動が動く

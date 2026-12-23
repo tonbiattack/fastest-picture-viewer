@@ -155,7 +155,7 @@ Pictobi を Google Play に公開するための素材一式です。AAB は署�
 - パッケージ名: `com.tonbiattack.fastestpictureviewer`
 - バージョン: `{version}` / `versionCode {version_code}`
 - 前回 Play にアップロード済み: `0.8.2` (versionCode 802)、クローズドテスト (alpha)、2026-12-11
-- 0.15.3 は Play にアップロードしていない。今回の 0.16.0 が最新
+- 0.15.3 / 0.16.0 は Play にアップロードしていない。今回の {version} が最新
 - 既定の掲載言語: 英語 (en-US)。日本語 (ja-JP) は追加言語
 - 無料・広告なし・アプリ内課金なし・通信なし
 
@@ -187,7 +187,7 @@ Pictobi を Google Play に公開するための素材一式です。AAB は署�
 ## 今回の更新内容
 
 `listing/en-US/release-notes.txt` と `listing/ja-JP/release-notes.txt` に書いたとおり。
-主な追加は、フォルダ一覧で複数のフォルダを選び、中の写真をまとめてゴミ箱へ移せること。
+今回の更新は、検索やお気に入りで絞り込んだ一覧から画像を開いたときに前の画像が表示される問題の修正。
 
 ## Play Console での手順
 

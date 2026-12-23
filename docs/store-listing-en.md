@@ -125,6 +125,13 @@ First release.
 - Japanese and English UI
 ```
 
+### v0.16.1
+
+```
+What's new in 0.16.1
+- Fixed an issue where opening a photo from a filtered or favorites list could show the previous photo
+```
+
 ### v0.16.0
 
 ```
