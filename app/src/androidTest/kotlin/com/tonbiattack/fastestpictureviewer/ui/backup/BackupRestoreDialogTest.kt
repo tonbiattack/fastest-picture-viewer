@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.tonbiattack.fastestpictureviewer.data.BackupData
 import com.tonbiattack.fastestpictureviewer.data.BackupFolderRef
 import com.tonbiattack.fastestpictureviewer.data.BackupSettings
@@ -65,10 +66,10 @@ class BackupRestoreDialogTest {
         composeRule.onNodeWithText(
             "表示設定は、いまの設定をバックアップの値で上書きします。"
         ).assertIsDisplayed()
-        // 対象外も明示する
+        // 対象外も明示する（ダイアログ内はスクロールするため、表示位置まで移動して確認する）
         composeRule.onNodeWithText(
             "画像そのもの・閲覧履歴・サムネイルは対象外です（復元されません）。"
-        ).assertIsDisplayed()
+        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test

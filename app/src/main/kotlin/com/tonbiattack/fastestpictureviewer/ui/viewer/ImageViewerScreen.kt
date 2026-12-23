@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -180,10 +181,15 @@ fun ImageViewerScreen(
         }
     }
 
-    val pagerState = rememberPagerState(
-        initialPage = state.initialIndex,
-        pageCount = { state.images.size }
-    )
+    // 画像一覧は最初は空で、読み込み後に initialIndex が画像 ID から解決される。
+    // rememberPagerState の initialPage は初回コンポーズ時の値で固定されるため、
+    // 空から画像ありへ変わった時点で作り直し、解決済みの位置から表示する。
+    val pagerState = key(state.images.isNotEmpty()) {
+        rememberPagerState(
+            initialPage = state.initialIndex,
+            pageCount = { state.images.size }
+        )
+    }
     val currentIndex = pagerState.currentPage.coerceIn(
         0,
         (state.images.size - 1).coerceAtLeast(0)
