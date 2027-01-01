@@ -128,6 +128,19 @@ class FavoriteScrollCoordinator(
         val snapshot = pending.remove(listKey) ?: return
         jobs.remove(listKey)
         if (!isEnabled()) return
+        // 画面へ戻った直後にも最新の位置を使えるよう、保存を待たずに
+        // 復元情報を更新する。保存に失敗しても、この起動中は現在の位置を
+        // 正とする（次回起動時は DB の値に戻る）。
+        _restores.update { current ->
+            current + (
+                listKey to FavoriteScrollRestore(
+                    loaded = true,
+                    anchorKey = snapshot.anchorKey,
+                    fallbackIndex = snapshot.index,
+                    offsetPx = snapshot.offsetPx
+                )
+            )
+        }
         runCatching { save(listKey, snapshot.anchorKey, snapshot.index, snapshot.offsetPx) }
     }
 

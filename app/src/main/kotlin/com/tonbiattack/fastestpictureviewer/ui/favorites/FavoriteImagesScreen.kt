@@ -367,9 +367,9 @@ private fun rememberFavoriteGridScroll(
             anchorKey = restoreInfo.anchorKey,
             fallbackIndex = restoreInfo.fallbackIndex
         )
-        if (target > 0 || restoreInfo.offsetPx > 0) {
-            state.scrollToItem(target, restoreInfo.offsetPx.coerceAtLeast(0))
-        }
+        // 先頭 (0, 0) の保存位置でも明示的に移動する。一覧を切り替えたときに
+        // LazyGridState を使い回していても、前の一覧の位置が残らないようにするため。
+        state.scrollToItem(target, restoreInfo.offsetPx.coerceAtLeast(0))
         // 移動が終わってから保存を始める (0 番目の位置で上書きしない)
         restored = true
     }
