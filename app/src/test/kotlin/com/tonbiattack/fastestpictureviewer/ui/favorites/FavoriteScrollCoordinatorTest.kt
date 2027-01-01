@@ -122,6 +122,56 @@ class FavoriteScrollCoordinatorTest {
     }
 
     @Test
+    fun `保存した位置は復元情報にも反映される`() = runTest {
+        val recorder = Recorder()
+        val target = coordinator(
+            scope = this,
+            recorder = recorder,
+            stored = FavoriteScrollRestore(
+                loaded = true,
+                anchorKey = "img1",
+                fallbackIndex = 1,
+                offsetPx = 10
+            )
+        )
+
+        target.restore(FavoriteScrollKeys.ALL)
+        advanceUntilIdle()
+        target.onScroll(FavoriteScrollKeys.ALL, "img3", 3, 30)
+        target.flushAllNow()
+
+        assertEquals(
+            FavoriteScrollRestore(
+                loaded = true,
+                anchorKey = "img3",
+                fallbackIndex = 3,
+                offsetPx = 30
+            ),
+            target.restores.value[FavoriteScrollKeys.ALL]
+        )
+    }
+
+    @Test
+    fun `画面離脱時の書き出しでも復元情報を更新する`() = runTest {
+        val recorder = Recorder()
+        val target = coordinator(scope = this, recorder = recorder)
+
+        target.onScroll(FavoriteScrollKeys.FOLDERS, "folder-b", 4, 40)
+        target.flushAll()
+        advanceUntilIdle()
+
+        assertEquals(
+            FavoriteScrollRestore(
+                loaded = true,
+                anchorKey = "folder-b",
+                fallbackIndex = 4,
+                offsetPx = 40
+            ),
+            target.restores.value[FavoriteScrollKeys.FOLDERS]
+        )
+    }
+
+    @Test
     fun `画面離脱時は待たずに書き出す`() = runTest {
         val recorder = Recorder()
         val target = coordinator(scope = this, recorder = recorder)
