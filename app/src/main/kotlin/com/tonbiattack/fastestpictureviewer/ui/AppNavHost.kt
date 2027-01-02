@@ -181,16 +181,6 @@ fun AppNavHost(
                         )
                     }
                 },
-                onSetFolderFavorite = { folder, favorite ->
-                    scope.launch {
-                        container.repository.setFolderFavorite(
-                            folderKey = folder.folderKey,
-                            volumeName = folder.volumeName,
-                            relativePath = folder.relativePath,
-                            favorite = favorite
-                        )
-                    }
-                },
                 onOpenFolder = { folder ->
                     // 最近閲覧順の履歴を更新してから開く (画像のページ移動では更新しない)
                     scope.launch {

@@ -196,7 +196,14 @@ class FolderListViewModelTest {
             volumeName: String,
             relativePath: String,
             favorite: Boolean
-        ) = Unit
+        ) {
+            favoriteFoldersFlow.value = if (favorite) {
+                favoriteFoldersFlow.value.filterNot { it.folderKey == folderKey } +
+                    FavoriteFolderEntity(folderKey, volumeName, relativePath, 1L)
+            } else {
+                favoriteFoldersFlow.value.filterNot { it.folderKey == folderKey }
+            }
+        }
 
         override fun observeFavoriteImages(folderKey: String?): Flow<List<ImageItem>> =
             MutableStateFlow(emptyList())
@@ -534,6 +541,27 @@ class FolderListViewModelTest {
         vm.toggleFavoritesOnly()
         advanceUntilIdle()
         assertEquals(2, vm.uiState.value.folders.size)
+    }
+
+    @Test
+    fun `フォルダのお気に入りを連打しても最後の操作が勝つ`() = runTest {
+        val repo = FakeRepository()
+        val vm = FolderListViewModel(repo, FakeViewSettings(), FakeLastViewedStore())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+
+        val key = FolderKeys.create("v", "Pictures/Rapid/")
+        repo.foldersFlow.value = listOf(summary(key))
+        advanceUntilIdle()
+        val folder = vm.uiState.value.folders.first()
+        assertFalse(folder.isFavorite)
+
+        // 再コンポーズ前の古い表示値のまま2回押した想定
+        vm.toggleFolderFavorite(folder)
+        vm.toggleFolderFavorite(folder)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.folders.first().isFavorite)
+        assertTrue(repo.favoriteFoldersFlow.value.none { it.folderKey == key })
     }
 
     @Test

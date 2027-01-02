@@ -22,11 +22,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -188,8 +190,8 @@ class ImageGridViewModel(
     /** DB 反映を待たずに星の状態を即時反映する */
     private val favoriteOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
-    private val searchQuery = MutableStateFlow("")
-    private val favoritesOnly = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow(savedStateHandle.get<String>(KEY_SEARCH_QUERY).orEmpty())
+    private val favoritesOnly = MutableStateFlow(savedStateHandle.get<Boolean>(KEY_FAVORITES_ONLY) ?: false)
 
     /** フォルダ単体の読み直し中か (Issue #196)。引っ張って更新のインジケータに使う */
     private val refreshing = MutableStateFlow(false)
@@ -202,7 +204,19 @@ class ImageGridViewModel(
     }
 
     /** 絞り込み中の位置。詳細から戻ったときや列数変更で使う (Issue #198) */
-    private val filteredScroll = MutableStateFlow<FilteredScroll?>(null)
+    private val filteredScroll = MutableStateFlow(restoreFilteredScroll())
+
+    /** プロセス復元時に、絞り込み中に見ていた位置を SavedStateHandle から戻す */
+    private fun restoreFilteredScroll(): FilteredScroll? {
+        val signature = savedStateHandle.get<String>(KEY_FILTER_SCROLL_SIGNATURE) ?: return null
+        return FilteredScroll(
+            signature = signature,
+            anchorItemId = savedStateHandle.get<String>(KEY_FILTER_SCROLL_ANCHOR),
+            firstIndex = savedStateHandle.get<Int>(KEY_FILTER_SCROLL_FIRST) ?: 0,
+            lastIndex = savedStateHandle.get<Int>(KEY_FILTER_SCROLL_LAST) ?: 0,
+            offsetPx = savedStateHandle.get<Int>(KEY_FILTER_SCROLL_OFFSET) ?: 0
+        )
+    }
 
     /**
      * 直近に反映した絞り込み条件の署名 (Issue #198)。
@@ -418,16 +432,20 @@ class ImageGridViewModel(
     /** ファイル名検索の入力を更新する */
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
+        savedStateHandle[KEY_SEARCH_QUERY] = query
     }
 
     /** 検索を解除して全件表示に戻す */
     fun clearSearch() {
         searchQuery.value = ""
+        savedStateHandle[KEY_SEARCH_QUERY] = ""
     }
 
     /** お気に入りのみ表示を切り替える */
     fun toggleFavoritesOnly() {
-        favoritesOnly.value = !favoritesOnly.value
+        val next = !favoritesOnly.value
+        favoritesOnly.value = next
+        savedStateHandle[KEY_FAVORITES_ONLY] = next
     }
 
     /**
@@ -479,14 +497,20 @@ class ImageGridViewModel(
         val state = uiState.value
         if (state.isFiltered) {
             // 絞り込み中も位置を控えておく (Issue #198)。
-            // 通常一覧の保存位置を上書きしないよう、DB へは書かない
-            filteredScroll.value = FilteredScroll(
+            // 通常一覧の保存位置を上書きしないよう、DB へは書かず SavedStateHandle に保存する
+            val scroll = FilteredScroll(
                 signature = currentFilterSignature(),
                 anchorItemId = state.images.getOrNull(firstIndex)?.id,
                 firstIndex = firstIndex,
                 lastIndex = lastIndex,
                 offsetPx = offsetPx
             )
+            filteredScroll.value = scroll
+            savedStateHandle[KEY_FILTER_SCROLL_SIGNATURE] = scroll.signature
+            savedStateHandle[KEY_FILTER_SCROLL_ANCHOR] = scroll.anchorItemId
+            savedStateHandle[KEY_FILTER_SCROLL_FIRST] = scroll.firstIndex
+            savedStateHandle[KEY_FILTER_SCROLL_LAST] = scroll.lastIndex
+            savedStateHandle[KEY_FILTER_SCROLL_OFFSET] = scroll.offsetPx
             return
         }
         onScrollPositionChanged(firstIndex, offsetPx)
@@ -578,6 +602,15 @@ class ImageGridViewModel(
     }
 
     /**
+     * ピンチを始めた向きを指定して列数を保存する。
+     *
+     * 指を離す前に画面が回転しても、操作を始めた向きの保存値を汚さないために使う。
+     */
+    fun setColumnCount(count: Int, isLandscape: Boolean) {
+        viewSettings.setColumnCount(count, isLandscape)
+    }
+
+    /**
      * 画面の向きを通知する。保存値は変えず、その向きで最後に設定した列数を適用する。
      */
     fun onOrientationChanged(isLandscape: Boolean) {
@@ -652,14 +685,26 @@ class ImageGridViewModel(
 
     /** 画像のお気に入りをワンタップで切り替える */
     fun toggleFavorite(itemId: String, currentFavorite: Boolean) {
-        val next = !currentFavorite
+        // 再コンポーズ前の連打でも、最新の override を優先して次の状態を決める
+        val next = !(favoriteOverrides.value[itemId] ?: currentFavorite)
         favoriteOverrides.update { it + (itemId to next) }
         viewModelScope.launch {
             favoriteMutex.withLock {
                 try {
                     repository.setFavorite(itemId, next)
+                    // DB の Flow が追いつくまで override を残し、表示のちらつきを防ぐ
+                    withTimeoutOrNull(1_000L) {
+                        repository.observeFavorites().first { favorites ->
+                            favorites.any { it.itemId == itemId } == next
+                        }
+                    }
+                    favoriteOverrides.update { current ->
+                        if (current[itemId] == next) current - itemId else current
+                    }
                 } catch (t: Exception) {
-                    favoriteOverrides.update { it - itemId }
+                    favoriteOverrides.update { current ->
+                        if (current[itemId] == next) current - itemId else current
+                    }
                 }
             }
         }
@@ -721,6 +766,13 @@ class ImageGridViewModel(
     private companion object {
         const val KEY_FOLDER = "folderKey"
         const val KEY_SCROLL = "gridScrollIndex"
+        const val KEY_SEARCH_QUERY = "gridSearchQuery"
+        const val KEY_FAVORITES_ONLY = "gridFavoritesOnly"
+        const val KEY_FILTER_SCROLL_SIGNATURE = "gridFilterScrollSignature"
+        const val KEY_FILTER_SCROLL_ANCHOR = "gridFilterScrollAnchor"
+        const val KEY_FILTER_SCROLL_FIRST = "gridFilterScrollFirst"
+        const val KEY_FILTER_SCROLL_LAST = "gridFilterScrollLast"
+        const val KEY_FILTER_SCROLL_OFFSET = "gridFilterScrollOffset"
         const val SAVE_DEBOUNCE_MS = 500L
     }
 }

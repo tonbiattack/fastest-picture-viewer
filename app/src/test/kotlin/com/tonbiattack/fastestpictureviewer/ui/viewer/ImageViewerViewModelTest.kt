@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -72,6 +73,9 @@ class ImageViewerViewModelTest {
             initialFavoriteIds.map { FavoriteImageEntity(itemId = it, addedAtSec = 1L) }
         )
         override fun observeFavorites(): Flow<List<FavoriteImageEntity>> = favoritesFlow
+
+        /** テストから DB 相当の現在値を確認する */
+        fun favoriteIds(): List<String> = favoritesFlow.value.map { it.itemId }
         override suspend fun setFavorite(itemId: String, favorite: Boolean) {
             favoritesFlow.value = if (favorite) {
                 favoritesFlow.value.filterNot { it.itemId == itemId } +
@@ -231,6 +235,30 @@ class ImageViewerViewModelTest {
         vm.toggleFavorite(itemId, true)
         advanceUntilIdle()
         assertFalse(vm.uiState.value.favoriteIds.contains(itemId))
+    }
+
+    @Test
+    fun `お気に入りを連打しても最後の操作が勝つ`() = runTest {
+        // 再コンポーズ前の連打を再現するため、Main の launch を即時実行しない
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = FakeRepository(images(3))
+        val handle = SavedStateHandle(
+            mapOf("folderKey" to "v:Pictures/", "startIndex" to 0)
+        )
+        val vm = ImageViewerViewModel(repo, handle)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        val itemId = vm.uiState.value.images.first().id
+        assertFalse(vm.uiState.value.favoriteIds.contains(itemId))
+
+        // 再コンポーズ前の古い表示値のまま2回押した想定
+        vm.toggleFavorite(itemId, false)
+        vm.toggleFavorite(itemId, false)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.favoriteIds.contains(itemId))
+        assertTrue(repo.favoriteIds().none { it == itemId })
     }
 
     @Test

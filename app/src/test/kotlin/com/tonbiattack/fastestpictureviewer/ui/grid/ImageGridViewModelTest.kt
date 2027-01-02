@@ -64,9 +64,14 @@ class ImageGridViewModelTest {
         private var isLandscape = false
 
         override fun setColumnCount(count: Int) {
+            setColumnCount(count, isLandscape)
+        }
+
+        override fun setColumnCount(count: Int, isLandscape: Boolean) {
             val clamped = count.coerceIn(2, 6)
-            _columnCount.value = clamped
             if (isLandscape) _landscape.value = clamped else _portrait.value = clamped
+            // 現在の向きと同じときだけ表示中の列数を更新する
+            if (this.isLandscape == isLandscape) _columnCount.value = clamped
         }
 
         override fun setLandscape(isLandscape: Boolean) {
@@ -258,10 +263,11 @@ class ImageGridViewModelTest {
     private fun viewModel(
         settings: ImageGridViewSettings = FakeViewSettings(),
         items: List<ImageItem> = images(5),
-        repo: FakeRepository? = null
+        repo: FakeRepository? = null,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(mapOf("folderKey" to "v:Pictures/"))
     ): ImageGridViewModel = ImageGridViewModel(
         repository = repo ?: FakeRepository(items),
-        savedStateHandle = SavedStateHandle(mapOf("folderKey" to "v:Pictures/")),
+        savedStateHandle = savedStateHandle,
         viewSettings = settings
     )
 
@@ -277,6 +283,42 @@ class ImageGridViewModelTest {
         advanceUntilIdle()
         assertEquals(6, vm.uiState.value.columnCount)
         assertEquals(6, settings.columnCount.value)
+    }
+
+    @Test
+    fun `列数の保存先はピンチ開始時の向きになる`() = runTest {
+        val settings = FakeViewSettings(initial = 3)
+        val vm = viewModel(settings = settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.onOrientationChanged(true)
+        advanceUntilIdle()
+        // 横向き表示中に、縦向きで始めたピンチを確定した想定
+        vm.setColumnCount(5, isLandscape = false)
+        advanceUntilIdle()
+
+        assertEquals(5, settings.portraitColumnCount.value)
+        assertEquals(3, settings.landscapeColumnCount.value)
+        // いま表示している横向きの列数は変わらない
+        assertEquals(3, vm.uiState.value.columnCount)
+    }
+
+    @Test
+    fun `画像のお気に入りを連打しても最後の操作が勝つ`() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        val itemId = "id0"
+        assertFalse(vm.uiState.value.favoriteIds.contains(itemId))
+
+        // 再コンポーズ前の古い表示値のまま2回押した想定
+        vm.toggleFavorite(itemId, currentFavorite = false)
+        vm.toggleFavorite(itemId, currentFavorite = false)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.favoriteIds.contains(itemId))
     }
 
     @Test
@@ -296,6 +338,40 @@ class ImageGridViewModelTest {
         advanceUntilIdle()
         assertEquals(5, vm.uiState.value.images.size)
         assertTrue(!vm.uiState.value.isFiltered)
+    }
+
+    @Test
+    fun `絞り込み条件と位置はプロセス復元時にSavedStateHandleから戻る`() = runTest {
+        val repo = FakeRepository(images(5))
+        val firstHandle = SavedStateHandle(mapOf("folderKey" to "v:Pictures/"))
+        val first = viewModel(repo = repo, savedStateHandle = firstHandle)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { first.uiState.collect {} }
+        advanceUntilIdle()
+
+        first.toggleFavorite("id3", currentFavorite = false)
+        advanceUntilIdle()
+        first.onSearchQueryChange("3")
+        first.toggleFavoritesOnly()
+        advanceUntilIdle()
+        assertEquals(listOf("id3"), first.uiState.value.images.map { it.id })
+        first.onVisibleRangeChanged(firstIndex = 0, lastIndex = 0, offsetPx = 12)
+        advanceUntilIdle()
+
+        // プロセス終了後に SavedStateHandle だけから作り直した想定
+        val restoredHandle = SavedStateHandle(
+            firstHandle.keys().associateWith { firstHandle.get<Any?>(it) }
+        )
+        val restored = viewModel(repo = repo, savedStateHandle = restoredHandle)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { restored.uiState.collect {} }
+        advanceUntilIdle()
+
+        val state = restored.uiState.value
+        assertEquals("3", state.searchQuery)
+        assertTrue(state.favoritesOnly)
+        assertTrue(state.isFiltered)
+        assertEquals(listOf("id3"), state.images.map { it.id })
+        assertEquals(0, state.initialIndex)
+        assertEquals(12, state.initialOffset)
     }
 
     @Test

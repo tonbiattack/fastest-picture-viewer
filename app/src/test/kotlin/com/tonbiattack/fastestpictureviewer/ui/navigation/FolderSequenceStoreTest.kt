@@ -11,6 +11,15 @@ class FolderSequenceStoreTest {
 
     private val keys = listOf("v:A/", "v:B/", "v:C/", "v:D/")
 
+    /** プロセス終了後の復元を確かめるためのメモリ保存先 */
+    private class FakePersistence(initial: List<String> = emptyList()) : FolderSequencePersistence {
+        var saved: List<String>? = initial
+        override fun load(): List<String> = saved ?: emptyList()
+        override fun save(keys: List<String>) {
+            saved = keys
+        }
+    }
+
     @Test
     fun `中間のフォルダは前後を返す`() {
         val store = FolderSequenceStore()
@@ -91,5 +100,29 @@ class FolderSequenceStoreTest {
         store.update(keys.toList())
         // 値が等価なら同じインスタンスのまま (StateFlow の重複発行を避ける)
         assertTrue(first === store.folderKeys.value)
+    }
+
+    @Test
+    fun `保存した並びは新しいインスタンスでも復元される`() {
+        val persistence = FakePersistence()
+        FolderSequenceStore(persistence).update(keys)
+
+        // プロセス終了後に作り直した想定
+        val restored = FolderSequenceStore(persistence)
+        assertEquals(keys, restored.folderKeys.value)
+        assertEquals("v:A/", restored.neighborsOf("v:B/").previous)
+        assertEquals("v:C/", restored.neighborsOf("v:B/").next)
+    }
+
+    @Test
+    fun `起動直後の空一覧では保存済みの並びを消さない`() {
+        val persistence = FakePersistence(initial = keys)
+        val store = FolderSequenceStore(persistence)
+
+        // 一覧の読み込み前は空で通知される。ここで保存値を消してはいけない
+        store.update(emptyList())
+
+        assertEquals(keys, persistence.saved)
+        assertEquals(keys, FolderSequenceStore(persistence).folderKeys.value)
     }
 }

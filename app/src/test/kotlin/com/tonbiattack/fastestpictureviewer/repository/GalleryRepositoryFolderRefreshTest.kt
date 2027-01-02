@@ -48,8 +48,9 @@ class GalleryRepositoryFolderRefreshTest {
             modifiedAfterSec: Long?,
             batchSize: Int,
             onBatch: suspend (List<ImageItem>) -> Unit
-        ) {
+        ): Boolean {
             if (allItems.isNotEmpty()) onBatch(allItems)
+            return true
         }
 
         override suspend fun scanFolderBatched(

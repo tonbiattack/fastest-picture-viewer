@@ -35,7 +35,8 @@ class GalleryRepositoryDeletionGuardTest {
     private class FakeScanner(
         context: Context,
         private val items: List<ImageItem>,
-        private val readable: Boolean = true
+        private val readable: Boolean = true,
+        private val scanSucceeds: Boolean = true
     ) : MediaStoreScanner(context) {
         override fun volumes(): List<String> = listOf("test-volume")
         override fun mountedVolumes(): Set<String> = if (readable) setOf("test-volume") else emptySet()
@@ -45,8 +46,9 @@ class GalleryRepositoryDeletionGuardTest {
             modifiedAfterSec: Long?,
             batchSize: Int,
             onBatch: suspend (List<ImageItem>) -> Unit
-        ) {
+        ): Boolean {
             if (items.isNotEmpty()) onBatch(items)
+            return scanSucceeds
         }
     }
 
@@ -173,5 +175,105 @@ class GalleryRepositoryDeletionGuardTest {
         val text = message!!.resolve(context)
         assertTrue("案内が空", text.isNotEmpty())
         assertTrue("個人情報を含む", "/storage" !in text && "DCIM" !in text)
+    }
+
+    @Test
+    fun `走査が失敗したら行も同期時刻も変えない`() = runTest {
+        val populated = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (1L..5L).map(::item)),
+            nowSeconds = { 1000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        populated.sync(SyncMode.FULL, canDelete = true)
+        val before = db.syncStateDao().get()!!
+
+        val failed = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, emptyList(), scanSucceeds = false),
+            nowSeconds = { 2000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        val result = failed.sync(SyncMode.FULL, canDelete = true)
+
+        assertEquals("カーソル取得失敗で既存行が消えた", 5L, db.imageItemDao().count())
+        assertEquals(0, result.removedCount)
+        val after = db.syncStateDao().get()!!
+        assertEquals(before.lastFullSyncSec, after.lastFullSyncSec)
+        assertEquals(before.lastSinceSec, after.lastSinceSec)
+    }
+
+    @Test
+    fun `削除を見送ったら最終全件同期時刻を進めない`() = runTest {
+        val populated = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (1L..5L).map(::item)),
+            nowSeconds = { 1000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        populated.sync(SyncMode.FULL, canDelete = true)
+        val before = db.syncStateDao().get()!!
+
+        val empty = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, emptyList()),
+            nowSeconds = { 2000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        empty.sync(SyncMode.FULL, canDelete = true)
+
+        val after = db.syncStateDao().get()!!
+        assertEquals("削除を見送ったのに全件同期済みになった", before.lastFullSyncSec, after.lastFullSyncSec)
+    }
+
+    @Test
+    fun `同期しても実体検証の実施時刻を保つ`() = runTest {
+        val populated = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (1L..5L).map(::item)),
+            nowSeconds = { 1000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        populated.sync(SyncMode.FULL, canDelete = true)
+        val before = db.syncStateDao().get()!!
+        // 実体検証を完了済みの状態を作る
+        db.syncStateDao().upsert(before.copy(lastValidationSec = 900L))
+
+        val synced = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (2L..5L).map(::item)),
+            nowSeconds = { 2000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        synced.sync(SyncMode.FULL, canDelete = true)
+
+        val after = db.syncStateDao().get()!!
+        assertEquals("同期で実体検証の実施時刻が失われた", 900L, after.lastValidationSec)
+        assertEquals(2000L, after.lastFullSyncSec)
+    }
+
+    @Test
+    fun `大量削除の判定は走査前の件数を基準にする`() = runTest {
+        val populated = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (1L..20L).map(::item)),
+            nowSeconds = { 1000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        populated.sync(SyncMode.FULL, canDelete = true)
+
+        // 20 件中 11 件が消えたように見えるケース。走査前の 20 件を基準にすると
+        // 半分を超える削除なので見送るべき。旧実装は「20 + 走査 9 件 = 29 件」を
+        // 基準にしていたため、11 件の削除を許可してしまっていた。
+        val shrunk = GalleryRepositoryImpl(
+            db = db,
+            scanner = FakeScanner(context, (10L..18L).map(::item)),
+            nowSeconds = { 2000L },
+            mountedVolumesProvider = { setOf("test-volume") }
+        )
+        val result = shrunk.sync(SyncMode.FULL, canDelete = true)
+
+        assertEquals(20L, db.imageItemDao().count())
+        assertEquals(0, result.removedCount)
     }
 }
