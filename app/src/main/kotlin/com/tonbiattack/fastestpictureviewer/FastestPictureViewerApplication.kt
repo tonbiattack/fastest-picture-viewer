@@ -40,6 +40,7 @@ import com.tonbiattack.fastestpictureviewer.ui.grid.ImageGridViewSettings
 import com.tonbiattack.fastestpictureviewer.ui.grid.ImageGridViewModel
 import com.tonbiattack.fastestpictureviewer.ui.grid.SharedPreferencesImageGridViewSettings
 import com.tonbiattack.fastestpictureviewer.ui.navigation.FolderSequenceStore
+import com.tonbiattack.fastestpictureviewer.ui.navigation.SharedPreferencesFolderSequencePersistence
 import com.tonbiattack.fastestpictureviewer.ui.viewer.ImageViewerViewModel
 import com.tonbiattack.fastestpictureviewer.ui.viewer.SharedPreferencesSlideshowSettings
 import com.tonbiattack.fastestpictureviewer.ui.viewer.SlideshowSettings
@@ -178,9 +179,11 @@ class AppContainer(
 
     /**
      * フォルダ一覧に表示中の並び。ビューアから前後フォルダへ移動するときに使う (Issue #57)。
-     * メモリ上のみで、DB への読み書きは行わない。
+     * プロセス終了後も復元できるよう、直近の並びを SharedPreferences に保存する。
      */
-    val folderSequenceStore: FolderSequenceStore = FolderSequenceStore()
+    val folderSequenceStore: FolderSequenceStore = FolderSequenceStore(
+        SharedPreferencesFolderSequencePersistence(context)
+    )
 
     /**
      * サムネイルのメモリ・ディスクキャッシュを削除する。

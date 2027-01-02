@@ -197,4 +197,30 @@ class BackupJsonTest {
 
         assertEquals(BackupSettings.ALL_FIELDS, data.settings.presentFields)
     }
+
+    @Test
+    fun `古いバックアップのタグとフォルダパスも現在の正規化に揃える`() {
+        val legacy = """
+            {
+              "version": 1,
+              "tags": [
+                {"displayName": "  Ｔｒｉｐ  ", "normalizedName": "  trip  "},
+                {"displayName": "旅行", "normalizedName": ""}
+              ],
+              "favoriteFolders": [
+                {"volumeName": "external_primary", "relativePath": "Pictures/A"}
+              ],
+              "excludedFolders": [
+                {"volumeName": "external_primary", "relativePath": "Pictures/Private"}
+              ]
+            }
+        """.trimIndent()
+
+        val data = BackupJson.decode(legacy)
+
+        assertEquals(listOf("Trip", "旅行"), data.tags.map { it.displayName })
+        assertEquals(listOf("trip", "旅行"), data.tags.map { it.normalizedName })
+        assertEquals("Pictures/A/", data.favoriteFolders.single().relativePath)
+        assertEquals("Pictures/Private/", data.excludedFolders.single().relativePath)
+    }
 }

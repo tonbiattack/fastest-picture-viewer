@@ -53,6 +53,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -115,10 +117,12 @@ fun ImageGridScreen(
     val containerSize = LocalWindowInfo.current.containerSize
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // ピンチ開始時に最新の向きを読むための状態。回転後も古い向きを掴まない
+    val currentIsLandscape by rememberUpdatedState(isLandscape)
     var showFullFolderName by remember { mutableStateOf(false) }
     var showDisplaySettings by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
-    var searchActive by remember { mutableStateOf(state.isSearching) }
+    var searchActive by rememberSaveable { mutableStateOf(state.isSearching) }
     // 検索バーを開いた回数。増えたときだけフォーカスとキーボードを出す (Issue #100)
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     val scrollAnchor = remember { GridScrollAnchor() }
@@ -408,7 +412,10 @@ fun ImageGridScreen(
                                 .pinchToColumns(
                                     baseColumns = state.columnCount,
                                     onPreviewChange = { columns -> pinchColumns = columns },
-                                    onCommit = viewModel::setColumnCount
+                                    onCommit = { columns, startedLandscape ->
+                                        viewModel.setColumnCount(columns, startedLandscape)
+                                    },
+                                    isLandscapeAtStart = { currentIsLandscape }
                                 )
                         ) {
                             LazyVerticalGrid(

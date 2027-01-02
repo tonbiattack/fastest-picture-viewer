@@ -28,6 +28,14 @@ interface ImageGridViewSettings {
     /** 現在の向きの列数を保存して即時反映する */
     fun setColumnCount(count: Int)
 
+    /**
+     * 指定した向きの列数として保存する。
+     *
+     * ピンチ操作を始めた向きへ保存するために使う。現在の向きと異なる向きを
+     * 指定したときは、表示中の列数は変更しない。
+     */
+    fun setColumnCount(count: Int, isLandscape: Boolean) = setColumnCount(count)
+
     /** 画面の向きを通知する。保存値は変更せず、適用する列数だけ切り替える */
     fun setLandscape(isLandscape: Boolean)
 
@@ -135,15 +143,23 @@ class SharedPreferencesImageGridViewSettings(context: Context) : ImageGridViewSe
     }
 
     override fun setColumnCount(count: Int) {
+        setColumnCount(count, _isLandscape.value)
+    }
+
+    override fun setColumnCount(count: Int, isLandscape: Boolean) {
         val clamped = count.coerceIn(MIN_COLUMN_COUNT, MAX_COLUMN_COUNT)
-        if (_isLandscape.value) {
+        if (isLandscape) {
             prefs.edit { putInt(KEY_LANDSCAPE_COLUMN_COUNT, clamped) }
             _landscapeColumnCount.value = clamped
         } else {
             prefs.edit { putInt(KEY_PORTRAIT_COLUMN_COUNT, clamped) }
             _portraitColumnCount.value = clamped
         }
-        _columnCount.value = clamped
+        // いま表示している向きと同じときだけ表示中の列数も更新する。
+        // 回転直後の確定では、新しい向きの表示値を古い向きの保存値で上書きしない。
+        if (_isLandscape.value == isLandscape) {
+            _columnCount.value = clamped
+        }
     }
 
     override fun setLandscape(isLandscape: Boolean) {

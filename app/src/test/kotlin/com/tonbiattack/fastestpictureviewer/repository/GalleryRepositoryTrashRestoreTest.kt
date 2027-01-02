@@ -44,13 +44,14 @@ class GalleryRepositoryTrashRestoreTest {
             modifiedAfterSec: Long?,
             batchSize: Int,
             onBatch: suspend (List<ImageItem>) -> Unit
-        ) {
+        ): Boolean {
             val matched = if (modifiedAfterSec == null) {
                 items
             } else {
                 items.filter { it.dateModifiedSec >= modifiedAfterSec }
             }
             matched.chunked(batchSize).forEach { onBatch(it) }
+            return true
         }
 
         override suspend fun scanIdsBatched(

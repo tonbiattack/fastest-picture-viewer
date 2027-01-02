@@ -1,5 +1,7 @@
 package com.tonbiattack.fastestpictureviewer.data
 
+import com.tonbiattack.fastestpictureviewer.core.util.FolderKeys
+import com.tonbiattack.fastestpictureviewer.core.util.TagNames
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -155,10 +157,14 @@ object BackupJson {
         val result = ArrayList<BackupTag>(array.length())
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
-            val displayName = item.optString("displayName", "").trim()
-            if (displayName.isEmpty()) continue
-            val normalized = item.optString("normalizedName", "").trim()
-                .ifEmpty { displayName.lowercase() }
+            val displayName = TagNames.display(item.optString("displayName", ""))
+                ?: continue
+            // 古いバックアップの normalizedName が簡易的な lowercase のことがあるため、
+            // 現在のタグ正規化キーへ揃える
+            val normalizedSource = item.optString("normalizedName", "").trim()
+                .ifEmpty { displayName }
+            val normalized = TagNames.key(normalizedSource)
+                ?: displayName.lowercase(java.util.Locale.ROOT)
             result += BackupTag(displayName = displayName, normalizedName = normalized)
         }
         return result
@@ -183,7 +189,10 @@ object BackupJson {
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
             val volumeName = item.optString("volumeName", "").trim()
-            val relativePath = item.optString("relativePath", "")
+            // 除外判定は末尾スラッシュ付きの相対パスを前提にしているため、読み込み時にも揃える
+            val relativePath = FolderKeys.normalizeRelativePath(
+                item.optString("relativePath", "")
+            )
             if (volumeName.isEmpty()) continue
             result += BackupFolderRef(volumeName = volumeName, relativePath = relativePath)
         }

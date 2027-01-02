@@ -40,8 +40,9 @@ class GalleryRepositoryFavoriteMigrationTest {
             modifiedAfterSec: Long?,
             batchSize: Int,
             onBatch: suspend (List<ImageItem>) -> Unit
-        ) {
+        ): Boolean {
             if (items.isNotEmpty()) onBatch(items)
+            return true
         }
     }
 

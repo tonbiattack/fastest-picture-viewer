@@ -95,6 +95,28 @@ class ImageGridViewSettingsTest {
     }
 
     @Test
+    fun `指定した向きへ列数を保存し現在の向きが違えば表示を変えない`() {
+        val settings = SharedPreferencesImageGridViewSettings(context)
+        settings.setLandscape(false)
+        settings.setColumnCount(3)
+        settings.setLandscape(true)
+        settings.setColumnCount(6)
+
+        // 横向き表示中に、ピンチを始めた縦向きの保存値を更新する (回転直後の確定相当)
+        settings.setColumnCount(4, isLandscape = false)
+
+        assertEquals(4, settings.portraitColumnCount.value)
+        assertEquals(6, settings.landscapeColumnCount.value)
+        // いま表示している横向きの列数は変わらない
+        assertEquals(6, settings.columnCount.value)
+
+        // 保存値は再生成後も維持される
+        val reopened = SharedPreferencesImageGridViewSettings(context)
+        assertEquals(4, reopened.portraitColumnCount.value)
+        assertEquals(6, reopened.landscapeColumnCount.value)
+    }
+
+    @Test
     fun `旧バージョンの列数設定を縦横の初期値として引き継ぐ`() {
         context.getSharedPreferences("image_grid_view_settings", Context.MODE_PRIVATE)
             .edit()

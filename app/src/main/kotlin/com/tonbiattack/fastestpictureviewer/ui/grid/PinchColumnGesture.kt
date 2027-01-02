@@ -18,15 +18,19 @@ import androidx.compose.ui.input.pointer.positionChanged
  *
  * @param baseColumns 保存済みの列数 (ピンチ開始時の基準)
  * @param onPreviewChange ピンチ中の一時列数。終了時は null
- * @param onCommit 指を離したときの確定列数。列数を保存する処理を渡す
+ * @param onCommit 指を離したときの確定列数と、ピンチ開始時の向き (横向きなら true)
+ * @param isLandscapeAtStart ピンチ開始時点の向きを返す。画面回転直後の保存先ずれを防ぐ
  */
 fun Modifier.pinchToColumns(
     baseColumns: Int,
     onPreviewChange: (Int?) -> Unit,
-    onCommit: ((Int) -> Unit)? = null
+    onCommit: ((Int, Boolean) -> Unit)? = null,
+    isLandscapeAtStart: () -> Boolean = { false }
 ): Modifier = pointerInput(baseColumns) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // 指を離すまでに画面が回転しても、開始時の向きへ保存できるよう先に控える
+        val startedLandscape = isLandscapeAtStart()
         val session = ColumnPinchSession(baseColumns)
         var cumulativeScale = 1f
         var pinching = false
@@ -53,7 +57,7 @@ fun Modifier.pinchToColumns(
         if (pinching) {
             // 確定値を先に保存し、そのあとプレビューを解除する。
             // 逆順にすると一瞬だけ元の列数が見えてちらつく。
-            onCommit?.invoke(session.columns)
+            onCommit?.invoke(session.columns, startedLandscape)
             onPreviewChange(null)
         }
     }

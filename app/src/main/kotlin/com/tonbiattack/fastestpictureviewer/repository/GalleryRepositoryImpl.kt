@@ -569,18 +569,19 @@ class GalleryRepositoryImpl(
                     val targetKeys = decision.folderKeys.toSet()
                     val targets = candidates.filter { it.folderKey in targetKeys }
                     val imageCount = targets.sumOf { it.imageCount }
-                    val totalBytes = targets.sumOf { it.totalBytes }
+                    val plannedTotalBytes = targets.sumOf { it.totalBytes }
 
                     if (dryRun) {
                         return@withContext StaleCleanupResult(
                             folderCount = targets.size,
                             imageCount = imageCount,
-                            totalBytes = totalBytes
+                            totalBytes = plannedTotalBytes
                         )
                     }
 
                     var removedFolders = 0
                     var removedImages = 0L
+                    var removedBytes = 0L
                     for (target in targets) {
                         try {
                             // 開けなかった画像の行だけを消す。
@@ -588,7 +589,11 @@ class GalleryRepositoryImpl(
                             // 一部だけ欠けたフォルダでも、実在する画像は残る
                             val unreadableIds = imageDao.getUnreadableItemIds(target.folderKey)
                             unreadableIds.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
+                                // 実際に削除できた画像のサイズだけを集計する
+                                removedBytes += imageDao.getImagesByIds(chunk).sumOf { it.size }
                                 removedImages += imageDao.deleteImagesByIds(chunk)
+                                // 存在しない画像を指したままのお気に入りを残さない
+                                chunk.forEach { itemId -> favoriteDao.remove(itemId) }
                             }
                             imageDao.deleteUnreadableByFolder(target.folderKey)
                             removedFolders++
@@ -600,12 +605,12 @@ class GalleryRepositoryImpl(
                     Log.i(
                         "FPV-Perf",
                         "stale cleanup: $removedFolders folders, $removedImages images, " +
-                            "${totalBytes / 1024 / 1024}MB"
+                            "${removedBytes / 1024 / 1024}MB"
                     )
                     StaleCleanupResult(
                         folderCount = removedFolders,
                         imageCount = removedImages,
-                        totalBytes = totalBytes
+                        totalBytes = removedBytes
                     )
                 }
             }
@@ -727,7 +732,8 @@ class GalleryRepositoryImpl(
     }
 
     override suspend fun setFavorite(itemId: String, favorite: Boolean) {
-        withContext(Dispatchers.IO) {
+        // 画面を離れた直後でも登録/解除が失われないよう、キャンセル不可で書き込む
+        withContext(Dispatchers.IO + NonCancellable) {
             if (favorite) {
                 favoriteDao.add(FavoriteImageEntity(itemId = itemId, addedAtSec = nowSeconds()))
             } else {
@@ -908,9 +914,13 @@ class GalleryRepositoryImpl(
         val skippedDeletions = mutableSetOf<DeletionGuard.Reason>()
         /** お気に入りを引き継いだ件数 (Issue #94) */
         var migratedFavorites = 0
+        /** 削除ガードで見送ったボリュームがあるか (Issue #92) */
+        var anyDeletionSkipped = false
 
         val volumes = scanner.volumes()
         for (volumeName in volumes) {
+            // 削除を見送ったボリュームは世代番号を進めず、次回も全件走査の対象にする
+            var deletionDeferred = false
             try {
                 val stored = volumeStateDao.get(volumeName)
                 val currentGeneration = scanner.generation(volumeName)
@@ -946,12 +956,14 @@ class GalleryRepositoryImpl(
                     } else {
                         null
                     }
+                    // 走査中に cachedIds から消えるため、削除ガードの母数は走査前の件数を使う
+                    val cachedCountBeforeScan = cachedIds?.size ?: 0
                     var scanAdded = 0
                     var scanUpdated = 0
                     // 削除の安全判定に使う（Issue #92）
                     var scannedCount = 0
 
-                    scanner.scanBatched(volumeName, modifiedAfterSec) { batch ->
+                    val scanSucceeded = scanner.scanBatched(volumeName, modifiedAfterSec) { batch ->
                         val existing = imageDao.getImagesByIds(batch.map { it.id })
                         val plan = PendingSyncPlanner.plan(batch, existing)
                         if (plan.upserts.isNotEmpty()) {
@@ -965,6 +977,13 @@ class GalleryRepositoryImpl(
                         scanUpdated += plan.upserts.size - newlyAdded
                         scannedCount += batch.size
                     }
+                    if (!scanSucceeded) {
+                        // カーソルが開けなかった場合は部分的な結果で削除・同期時刻の更新をしない
+                        failedVolumes += volumeName
+                        anyFailure = true
+                        Log.w("FPV-Perf", "volume scan failed: cursor unavailable")
+                        continue
+                    }
 
                     added += scanAdded
                     updated += scanUpdated
@@ -975,13 +994,15 @@ class GalleryRepositoryImpl(
                         // 読み取りに失敗した可能性がある
                         when (
                             val decision = DeletionGuard.decide(
-                                cachedCount = cachedIds.size + scannedCount,
+                                cachedCount = cachedCountBeforeScan,
                                 scannedCount = scannedCount,
                                 deletionCount = cachedIds.size,
                                 volumeReadable = isVolumeReadable(volumeName)
                             )
                         ) {
                             is DeletionGuard.Decision.Rejected -> {
+                                deletionDeferred = true
+                                anyDeletionSkipped = true
                                 skippedDeletions += decision.reason
                                 Log.w(
                                     "FPV-Perf",
@@ -1003,9 +1024,15 @@ class GalleryRepositoryImpl(
                 } else if (scanKind == VolumeScanKind.INCREMENTAL) {
                     // 差分走査: 新規/更新のみを upsert する (削除反映は完全走査が担う)
                     var scanCount = 0
-                    scanner.scanBatched(volumeName, modifiedAfterSec) { batch ->
+                    val scanSucceeded = scanner.scanBatched(volumeName, modifiedAfterSec) { batch ->
                         imageDao.upsertAll(batch)
                         scanCount += batch.size
+                    }
+                    if (!scanSucceeded) {
+                        failedVolumes += volumeName
+                        anyFailure = true
+                        Log.w("FPV-Perf", "volume scan failed: cursor unavailable")
+                        continue
                     }
                     added += scanCount
                 }
@@ -1023,13 +1050,16 @@ class GalleryRepositoryImpl(
                 }
 
                 // 成功したボリュームだけ世代番号を更新する。失敗時は前回値のまま残し再走査させる
-                volumeStateDao.upsert(
-                    VolumeSyncStateEntity(
-                        volumeName = volumeName,
-                        contentGeneration = currentGeneration,
-                        lastScanSec = startSec
+                // 削除を見送ったボリュームも、削除を反映できるまで世代番号を進めない
+                if (!deletionDeferred) {
+                    volumeStateDao.upsert(
+                        VolumeSyncStateEntity(
+                            volumeName = volumeName,
+                            contentGeneration = currentGeneration,
+                            lastScanSec = startSec
+                        )
                     )
-                )
+                }
             } catch (t: Exception) {
                 // SD カード未挿入・権限の局所性などで 1 ボリュームが失敗しても他を継続する
                 // 失敗したボリュームの行は触らないため、既存のキャッシュは保護される
@@ -1057,7 +1087,14 @@ class GalleryRepositoryImpl(
                 SyncStateEntity(
                     id = 1,
                     lastSinceSec = newLastSince,
-                    lastFullSyncSec = if (isFull) startSec else before.lastFullSyncSec
+                    // 削除を見送った場合は全件走査の完了時刻を進めず、次回も全件走査する
+                    lastFullSyncSec = if (isFull && !anyDeletionSkipped) {
+                        startSec
+                    } else {
+                        before.lastFullSyncSec
+                    },
+                    // 検証時刻は同期で上書きせず、既存の値を引き継ぐ
+                    lastValidationSec = before.lastValidationSec
                 )
             )
         }

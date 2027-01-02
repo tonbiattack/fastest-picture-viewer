@@ -234,4 +234,28 @@ class GalleryRepositoryStaleCleanupTest {
         assertEquals(0L, db.imageItemDao().count())
         assertTrue(db.imageItemDao().observeFolderSummaries().first().isEmpty())
     }
+
+    @Test
+    fun `整理した画像のお気に入りも消え、削除バイト数は実削除分だけになる`() = runTest {
+        db.imageItemDao().upsertAll(
+            listOf(
+                buildItem("a", "v:gone/", "a.jpg"),
+                buildItem("b", "v:gone/", "b.jpg")
+            )
+        )
+        db.imageItemDao().markFolderUnreadable("v:gone/", detectedAtSec = 1L)
+        db.favoriteImageDao().add(
+            com.tonbiattack.fastestpictureviewer.data.FavoriteImageEntity(
+                itemId = "a",
+                addedAtSec = 1L
+            )
+        )
+
+        val result = repository.cleanupStaleEntries()
+
+        assertEquals(1, result.folderCount)
+        assertEquals(2L, result.imageCount)
+        assertEquals(4_000L, result.totalBytes)
+        assertEquals(0L, db.favoriteImageDao().exists("a"))
+    }
 }

@@ -91,6 +91,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -161,7 +162,6 @@ fun FolderListScreen(
     /** アプリ内ヘルプを開く (Issue #127) */
     onOpenHelp: () -> Unit = {},
     onExcludeFolder: (FolderUiModel) -> Unit,
-    onSetFolderFavorite: (FolderUiModel, Boolean) -> Unit,
     onOpenFolder: (FolderUiModel) -> Unit,
     onOpenResume: (FolderUiModel, String, Int) -> Unit,
     /** 一覧の初回フレームが描画されたことを通知する (Issue #98: 同期の開始に使う) */
@@ -214,7 +214,7 @@ fun FolderListScreen(
     var tagEditorSelected by remember { mutableStateOf(emptySet<Long>()) }
     var bulkAssignTargets by remember { mutableStateOf<List<String>?>(null) }
     var topMenuExpanded by remember { mutableStateOf(false) }
-    var searchActive by remember { mutableStateOf(state.isSearching) }
+    var searchActive by rememberSaveable { mutableStateOf(state.isSearching) }
     // 検索バーを開いた回数。増えたときだけフォーカスとキーボードを出す (Issue #100)
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var pendingExclude by remember { mutableStateOf<FolderUiModel?>(null) }
@@ -266,12 +266,12 @@ fun FolderListScreen(
         viewModel.clearTrashMessage()
     }
 
-    // 検索が終わったら選択モードも解除する
+    // 検索が終わったら、検索結果を対象にしたタグ一括付与の選択モードだけを解除する。
+    // ゴミ箱移動の選択モードは検索と関係なく続けられるようにする (Issue #213)
     LaunchedEffect(state.isSearching) {
-        if (!state.isSearching) {
+        if (!state.isSearching && selectionPurpose == FolderSelectionPurpose.TAGS) {
             selectionMode = false
             selectedKeys = emptySet()
-            selectionPurpose = FolderSelectionPurpose.TAGS
         }
     }
 
@@ -678,9 +678,7 @@ fun FolderListScreen(
                             initialOffset = state.initialOffset,
                             onScrollPositionChanged = viewModel::onScrollPositionChanged,
                             onFlushScrollPosition = viewModel::flushScrollPosition,
-                            onFavoriteToggle = { folder ->
-                                onSetFolderFavorite(folder, !folder.isFavorite)
-                            },
+                            onFavoriteToggle = viewModel::toggleFolderFavorite,
                             onExcludeRequest = { pendingExclude = it },
                             onOpenFolder = onOpenFolder,
                             onThumbnailError = viewModel::onFolderThumbnailError,
@@ -1085,7 +1083,7 @@ private fun FolderGrid(
         modifier = modifier.pinchToColumns(
             baseColumns = columnCount,
             onPreviewChange = { previewColumns = it },
-            onCommit = onColumnCountChange
+            onCommit = { columns, _ -> onColumnCountChange(columns) }
         )
     ) {
         LazyVerticalGrid(

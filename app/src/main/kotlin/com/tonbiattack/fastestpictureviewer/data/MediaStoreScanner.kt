@@ -80,6 +80,7 @@ open class MediaStoreScanner(private val context: Context) {
      * カーソルは 1 つだけ開き、全件リストを保持しないため大量画像でも安全。
      *
      * @param modifiedAfterSec 非 null の場合はこのエポック秒以降に更新された画像に限定する (差分走査)
+     * @return すべての問い合わせでカーソルを開けたら true。開けなかった場合は false
      * @throws IllegalStateException / SecurityException / IllegalArgumentException は呼び出し元で扱う
      */
     open suspend fun scanBatched(
@@ -87,7 +88,8 @@ open class MediaStoreScanner(private val context: Context) {
         modifiedAfterSec: Long? = null,
         batchSize: Int = DEFAULT_BATCH_SIZE,
         onBatch: suspend (List<ImageItem>) -> Unit
-    ) {        require(batchSize > 0) { "batchSize must be positive" }
+    ): Boolean {
+        require(batchSize > 0) { "batchSize must be positive" }
 
         val selection: String?
         val selectionArgs: Array<String>?
@@ -99,7 +101,7 @@ open class MediaStoreScanner(private val context: Context) {
             selectionArgs = null
         }
 
-        queryBatched(volumeName, selection, selectionArgs, batchSize, onBatch)
+        return queryBatched(volumeName, selection, selectionArgs, batchSize, onBatch)
     }
 
     /**

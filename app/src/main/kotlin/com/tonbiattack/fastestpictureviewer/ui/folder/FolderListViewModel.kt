@@ -36,7 +36,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import com.tonbiattack.fastestpictureviewer.R
 import com.tonbiattack.fastestpictureviewer.core.ui.UserMessage
 
@@ -276,6 +280,12 @@ class FolderListViewModel(
 
     private val searchQuery = MutableStateFlow("")
     private val favoritesOnly = MutableStateFlow(false)
+
+    /** 連打時も最後の操作が勝つよう、お気に入りの DB 書き込みを直列化する */
+    private val folderFavoriteMutex = Mutex()
+
+    /** DB 反映を待たずに星の状態を即時反映する */
+    private val folderFavoriteOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val tagFilter = MutableStateFlow(TagFilterState())
 
     private val filterFlow = combine(
@@ -286,7 +296,7 @@ class FolderListViewModel(
         FolderFilter(query = query, favoritesOnly = favorites, tagFilter = tags)
     }
 
-    private val dataSource = combine(
+    private val baseDataSource = combine(
         // Issue #106: キャッシュ済みの集計があればそれを読む（未作成なら内部で従来の集計へ切り替わる）
         repository.observeFolderSummaries(),
         // 代表サムネイルは一覧の見た目そのものなので必須にする (Issue #110)。
@@ -299,7 +309,7 @@ class FolderListViewModel(
         repository.observeFavoriteFolders().onStart { emit(emptyList()) },
         repository.observeRecentFolders().onStart { emit(emptyList()) },
         repository.observeFolderTagNames().onStart { emit(emptyList()) }
-    ) { summaries, representatives: List<RepresentativeImageRow>, favorites: List<FavoriteFolderEntity>, recent: List<RecentFolderEntity>, tagRows: List<FolderTagNameRow> ->
+    ) { summaries, representatives, favorites, recent, tagRows ->
         // 起動時に 5 つの Room クエリが揃った時点 (Issue #98)
         StartupTrace.mark("data_source_combined")
         FolderDataSource(
@@ -312,6 +322,19 @@ class FolderListViewModel(
                 valueTransform = { FolderTagUi(tagId = it.tagId, displayName = it.displayName) }
             )
         )
+    }
+
+    /** 星の操作を DB 反映より先に画面へ反映する。DB の Flow が追いついたら override は消す */
+    private val dataSource = combine(baseDataSource, folderFavoriteOverrides) { base, overrides ->
+        if (overrides.isEmpty()) {
+            base
+        } else {
+            val favoriteKeys = base.favoriteKeys.toMutableSet()
+            overrides.forEach { (folderKey, favorite) ->
+                if (favorite) favoriteKeys.add(folderKey) else favoriteKeys.remove(folderKey)
+            }
+            base.copy(favoriteKeys = favoriteKeys)
+        }
     }
 
     /** 選択可能なタグ一覧。付与件数はバッジ表示のみに使い、絞り込みには使わない */
@@ -631,6 +654,43 @@ class FolderListViewModel(
     /** お気に入りのみ表示を切り替える */
     fun toggleFavoritesOnly() {
         favoritesOnly.value = !favoritesOnly.value
+    }
+
+    /**
+     * フォルダのお気に入りを切り替える。
+     *
+     * 星を素早く連打しても最後の操作が勝つよう、画面の古い表示値ではなく
+     * ViewModel が持つ最新の override から次の状態を決める。
+     */
+    fun toggleFolderFavorite(folder: FolderUiModel) {
+        val folderKey = folder.folderKey
+        val next = !(folderFavoriteOverrides.value[folderKey] ?: folder.isFavorite)
+        folderFavoriteOverrides.update { it + (folderKey to next) }
+        viewModelScope.launch {
+            folderFavoriteMutex.withLock {
+                try {
+                    repository.setFolderFavorite(
+                        folderKey = folderKey,
+                        volumeName = folder.volumeName,
+                        relativePath = folder.relativePath,
+                        favorite = next
+                    )
+                    // DB の Flow が同じ状態を返すまで override を残し、画面のちらつきを防ぐ
+                    withTimeoutOrNull(1_000L) {
+                        repository.observeFavoriteFolders().first { favorites ->
+                            favorites.any { it.folderKey == folderKey } == next
+                        }
+                    }
+                    folderFavoriteOverrides.update { current ->
+                        if (current[folderKey] == next) current - folderKey else current
+                    }
+                } catch (t: Exception) {
+                    folderFavoriteOverrides.update { current ->
+                        if (current[folderKey] == next) current - folderKey else current
+                    }
+                }
+            }
+        }
     }
 
     /** タグ絞り込みを追加/解除する */

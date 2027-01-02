@@ -18,11 +18,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -287,15 +289,27 @@ class ImageViewerViewModel(
 
     /** 画像のお気に入りをワンタップで切り替える */
     fun toggleFavorite(itemId: String, currentFavorite: Boolean) {
-        val next = !currentFavorite
+        // 再コンポーズ前の連打でも、最新の override を優先して次の状態を決める
+        val next = !(favoriteOverrides.value[itemId] ?: currentFavorite)
         favoriteOverrides.update { it + (itemId to next) }
         viewModelScope.launch {
             favoriteMutex.withLock {
                 try {
                     repository.setFavorite(itemId, next)
+                    // DB の Flow が追いつくまで override を残し、表示のちらつきを防ぐ
+                    withTimeoutOrNull(1_000L) {
+                        repository.observeFavorites().first { favorites ->
+                            favorites.any { it.itemId == itemId } == next
+                        }
+                    }
+                    favoriteOverrides.update { current ->
+                        if (current[itemId] == next) current - itemId else current
+                    }
                 } catch (t: Exception) {
                     // 失敗時は楽観更新を戻し、DB の状態に整合させる
-                    favoriteOverrides.update { it - itemId }
+                    favoriteOverrides.update { current ->
+                        if (current[itemId] == next) current - itemId else current
+                    }
                 }
             }
         }
